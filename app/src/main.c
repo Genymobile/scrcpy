@@ -45,6 +45,7 @@ main_scrcpy(int argc, char *argv[]) {
         .help = false,
         .version = false,
         .pause_on_exit = SC_PAUSE_ON_EXIT_UNDEFINED,
+        .list_audio_sources = false,
     };
 
 #ifndef NDEBUG
@@ -78,16 +79,14 @@ main_scrcpy(int argc, char *argv[]) {
         goto end;
     }
 
-/*
-#ifdef HAVE_V4L2
-    if (args.opts.v4l2_device) {
-        avdevice_register_all();
-    }
-#endif
-*/
-
-    //needed for capturing microphone
+    //needed for capturing microphone and listing audio sources
     avdevice_register_all();
+
+    if (args.list_audio_sources) {
+        sc_microphone_list_audio_sources();
+        ret = SCRCPY_EXIT_SUCCESS;
+        goto end;
+    }
 
     if (!net_init()) {
         ret = SCRCPY_EXIT_FAILURE;
