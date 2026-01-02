@@ -3285,6 +3285,13 @@ validate_args(struct scrcpy_cli_args *args) {
                                               : SC_RENDER_FIT_LETTERBOX;
     }
 
+    if (opts->client_audio_source &&
+        (opts->audio_source == SC_AUDIO_SOURCE_VOICE_CALL ||
+         opts->audio_source == SC_AUDIO_SOURCE_VOICE_CALL_UPLINK)) {
+        LOGE("--client-audio-source is incompatible with --audio-source=voice-call and --audio-source=voice-call-uplink");
+        return false;
+    }
+
     if (otg) {
         if (!opts->control) {
             LOGE("--no-control is not allowed in OTG mode");
