@@ -3681,5 +3681,9 @@ scrcpy_init_from_argv(struct scrcpy_cli_args *args, int argc, char *argv[]) {
         return false;
     }
 
+    // Apply the log level before the options post-processing, which may log
+    // messages
+    sc_set_log_level(args->opts.log_level);
+
     return validate_args(args);
 }
