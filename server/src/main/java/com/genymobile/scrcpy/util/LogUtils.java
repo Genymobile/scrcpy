@@ -98,15 +98,47 @@ public final class LogUtils {
                 builder.append("\n    --display-id=").append(id).append("    (");
                 DisplayInfo displayInfo = displayManager.getDisplayInfo(id);
                 if (displayInfo != null) {
-                    Size size = displayInfo.getSize();
-                    builder.append(size.getWidth()).append("x").append(size.getHeight());
+                    builder.append(buildDisplayDescription(displayInfo));
                 } else {
-                    builder.append("size unknown");
+                    builder.append("display info unavailable");
                 }
                 builder.append(")");
             }
         }
         return builder.toString();
+    }
+
+    private static String buildDisplayDescription(DisplayInfo displayInfo) {
+        StringBuilder builder = new StringBuilder();
+        Size size = displayInfo.getSize();
+        builder.append(size.getWidth()).append("x").append(size.getHeight());
+        builder.append(", ").append(displayInfo.getDpi()).append("dpi");
+        String typeName = getDisplayTypeName(displayInfo.getType());
+        if (typeName != null) {
+            builder.append(", ").append(typeName);
+        }
+        String name = displayInfo.getName();
+        if (name != null) {
+            builder.append(", \"").append(name).append('"');
+        }
+        return builder.toString();
+    }
+
+    private static String getDisplayTypeName(int type) {
+        switch (type) {
+            case DisplayInfo.TYPE_INTERNAL:
+                return "internal";
+            case DisplayInfo.TYPE_EXTERNAL:
+                return "external";
+            case DisplayInfo.TYPE_WIFI:
+                return "wifi";
+            case DisplayInfo.TYPE_OVERLAY:
+                return "overlay";
+            case DisplayInfo.TYPE_VIRTUAL:
+                return "virtual";
+            default:
+                return null;
+        }
     }
 
     private static String getCameraFacingName(int facing) {
