@@ -82,7 +82,7 @@ public final class DisplayManager {
         int density = Integer.parseInt(m.group(5));
         int layerStack = Integer.parseInt(m.group(6));
 
-        return new DisplayInfo(displayId, new Size(width, height), rotation, layerStack, flags, density, null);
+        return new DisplayInfo(displayId, new Size(width, height), rotation, layerStack, flags, density, DisplayInfo.TYPE_UNKNOWN, null, null);
     }
 
     private static DisplayInfo getDisplayInfoFromDumpsysDisplay(int displayId) {
@@ -139,6 +139,8 @@ public final class DisplayManager {
             int layerStack = cls.getDeclaredField("layerStack").getInt(displayInfo);
             int flags = cls.getDeclaredField("flags").getInt(displayInfo);
             int dpi = cls.getDeclaredField("logicalDensityDpi").getInt(displayInfo);
+            int type = cls.getDeclaredField("type").getInt(displayInfo);
+            String name = (String) cls.getDeclaredField("name").get(displayInfo);
             String uniqueId;
             try {
                 uniqueId = (String) cls.getDeclaredField("uniqueId").get(displayInfo);
@@ -146,7 +148,7 @@ public final class DisplayManager {
                 // This field might not exist: <https://github.com/Genymobile/scrcpy/issues/6461>
                 uniqueId = null;
             }
-            return new DisplayInfo(displayId, new Size(width, height), rotation, layerStack, flags, dpi, uniqueId);
+            return new DisplayInfo(displayId, new Size(width, height), rotation, layerStack, flags, dpi, type, name, uniqueId);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }
