@@ -73,8 +73,8 @@ public class NewDisplayCapture extends SurfaceCapture {
     private Size displaySize; // the logical size of the display (including rotation)
     private Size physicalSize; // the physical size of the display (without rotation)
 
-    private DisplayPropertiesTracker tracker;
-    private DisplayResizeDebouncer debouncer;
+    private final DisplayPropertiesTracker tracker;
+    private final DisplayResizeDebouncer debouncer;
 
     private int dpi;
 
@@ -93,6 +93,14 @@ public class NewDisplayCapture extends SurfaceCapture {
         this.vdSystemDecorations = options.getVDSystemDecorations();
         this.vdEnableFreeform = options.getVDEnableFreeform();
         this.flexDisplay = options.getFlexDisplay();
+
+        if (flexDisplay) {
+            tracker = new DisplayPropertiesTracker();
+            debouncer = new DisplayResizeDebouncer(this::triggerResize);
+        } else {
+            tracker = null;
+            debouncer = null;
+        }
     }
 
     @Override
@@ -106,8 +114,6 @@ public class NewDisplayCapture extends SurfaceCapture {
                 throw new IllegalArgumentException("Flex display does not support cropping");
             }
 
-            tracker = new DisplayPropertiesTracker();
-            debouncer = new DisplayResizeDebouncer(this::triggerResize);
             debouncer.start();
 
             // Hardcode default values if not defined
@@ -350,6 +356,12 @@ public class NewDisplayCapture extends SurfaceCapture {
         }
 
         VideoConstraints constraints = getVideoConstraints(); // synchronized
+        if (constraints == null) {
+            // init() has not been called yet, there is no display to resize
+            Ln.w(getClass().getSimpleName() + ": resize request (" + width + "x" + height + ") before initialization ignored");
+            return;
+        }
+
         Size newSize = new Size(width, height).constrain(constraints, false);
         if (Ln.isEnabled(Ln.Level.VERBOSE)) {
             Ln.v(getClass().getSimpleName() + ": requestResize(" + width + ", " + height + ")");

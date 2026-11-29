@@ -53,12 +53,13 @@ public class SurfaceEncoder implements AsyncProcessor {
     private Thread thread;
     private final AtomicBoolean stopped = new AtomicBoolean();
 
-    private final CaptureControl captureControl = new CaptureControl();
+    private final CaptureControl captureControl;
 
     private VideoConstraints videoConstraints;
 
     public SurfaceEncoder(SurfaceCapture capture, Streamer streamer, Options options) {
         this.capture = capture;
+        this.captureControl = capture.getCaptureControl();
         this.streamer = streamer;
         this.videoBitRate = options.getVideoBitRate();
         this.maxSize = options.getMaxSize();
@@ -94,9 +95,12 @@ public class SurfaceEncoder implements AsyncProcessor {
         // Do not constrain by the declared video encoder capabilities before encoding actually fails
         videoConstraints = new VideoConstraints(maxSize, alignment, null);
 
-        capture.init(captureControl, videoConstraints);
+        boolean captureInitialized = false;
 
         try {
+            capture.init(videoConstraints);
+            captureInitialized = true;
+
             boolean alive;
 
             streamer.writeVideoHeader();
@@ -184,7 +188,9 @@ public class SurfaceEncoder implements AsyncProcessor {
             } while (alive);
         } finally {
             mediaCodec.release();
-            capture.release();
+            if (captureInitialized) {
+                capture.release();
+            }
         }
     }
 

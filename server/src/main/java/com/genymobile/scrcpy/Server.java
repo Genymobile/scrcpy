@@ -205,9 +205,6 @@ public final class Server {
 
     private static void stopSession(CleanUp cleanUp, List<AsyncProcessor> asyncProcessors, DesktopConnection connection)
             throws IOException, InterruptedException {
-        if (cleanUp != null) {
-            cleanUp.interrupt();
-        }
         for (AsyncProcessor asyncProcessor : asyncProcessors) {
             asyncProcessor.stop();
         }
@@ -215,12 +212,15 @@ public final class Server {
         connection.shutdown();
 
         try {
-            if (cleanUp != null) {
-                cleanUp.join();
-            }
             for (AsyncProcessor asyncProcessor : asyncProcessors) {
                 asyncProcessor.join();
             }
+            if (cleanUp != null) {
+                // Interrupt only after the processors are joined, because they can still submit changes to the cleanUp
+                cleanUp.interrupt();
+                cleanUp.join();
+            }
+
             OpenGLRunner.shutdown();
         } catch (InterruptedException e) {
             connection.close();
