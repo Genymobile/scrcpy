@@ -667,6 +667,7 @@ scrcpy(struct scrcpy_options *options) {
             ok = sc_usb_select_device(&s->usb, serial, &usb_device);
             if (!ok) {
                 sc_usb_destroy(&s->usb);
+                sc_acksync_destroy(&s->acksync);
                 goto end;
             }
 
