@@ -101,7 +101,12 @@ sc_adb_parse_device(char *line, struct sc_adb_device *device) {
             state = token;
             // The device state is the item immediately after the device serial
             break;
-        } else if (!strcmp(token, "permissions")) {
+        } else if (!strcmp(token, "permissions")
+                || !strcmp(token, "permissions;")) {
+            // "no permissions" may be immediately followed by ';'
+            if (line[end - 1] == ';') {
+                line[end - 1] = '\0';
+            }
             // Unlike other states, "no permissions" spans two tokens
             if (start >= 4 && !strncmp(&line[start - 3], "no ", 3)
                     && (line[start - 4] == ' ' || line[start - 4] == '\t')) {
