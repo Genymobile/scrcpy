@@ -92,6 +92,7 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
     private final CleanUp cleanUp;
     private final DeviceMessageSender sender;
     private final boolean clipboardAutosync;
+    private final AccessibilityTextInjector accessibilityTextInjector;
     private final boolean powerOn;
     private final boolean keepActive;
 
@@ -123,6 +124,7 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
             this.supportsInputEvents = false;
             this.sender = null;
             this.clipboardAutosync = false;
+            this.accessibilityTextInjector = null;
             this.powerOn = false;
             this.keepActive = false;
             return;
@@ -131,6 +133,7 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
         this.displayId = options.getDisplayId();
 
         this.clipboardAutosync = options.getClipboardAutosync();
+        this.accessibilityTextInjector = options.getAccessibilityText() ? new AccessibilityTextInjector() : null;
         this.powerOn = options.getPowerOn();
         this.keepActive = options.getKeepActive();
         initPointers();
@@ -285,6 +288,9 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
                 Ln.d("Controller stopped");
                 if (uhidManager != null) {
                     uhidManager.closeAll();
+                }
+                if (accessibilityTextInjector != null) {
+                    accessibilityTextInjector.release();
                 }
                 listener.onTerminated(true);
             }
@@ -448,10 +454,23 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
         return injectKeyEvent(action, keycode, repeat, metaState, Device.INJECT_MODE_ASYNC);
     }
 
-    private boolean injectChar(char c) {
+    private KeyEvent[] getCharEvents(char c) {
         String decomposed = KeyComposition.decompose(c);
         char[] chars = decomposed != null ? decomposed.toCharArray() : new char[]{c};
-        KeyEvent[] events = charMap.getEvents(chars);
+        return charMap.getEvents(chars);
+    }
+
+    private boolean canInjectAsKeyEvents(String text) {
+        for (char c : text.toCharArray()) {
+            if (getCharEvents(c) == null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean injectChar(char c) {
+        KeyEvent[] events = getCharEvents(c);
         if (events == null) {
             return false;
         }
@@ -468,6 +487,11 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
     }
 
     private int injectText(String text) {
+        if (accessibilityTextInjector != null && accessibilityTextInjector.isSupported() && !canInjectAsKeyEvents(text)
+                && accessibilityTextInjector.inject(text)) {
+            return text.length();
+        }
+
         int successCount = 0;
         for (char c : text.toCharArray()) {
             if (!injectChar(c)) {

@@ -59,6 +59,7 @@ public class Options {
     private String videoEncoder;
     private String audioEncoder;
     private boolean powerOffScreenOnClose;
+    private boolean accessibilityText;
     private boolean clipboardAutosync = true;
     private boolean downsizeOnError = true;
     private boolean cleanup = true;
@@ -229,6 +230,10 @@ public class Options {
 
     public boolean getPowerOffScreenOnClose() {
         return this.powerOffScreenOnClose;
+    }
+
+    public boolean getAccessibilityText() {
+        return accessibilityText;
     }
 
     public boolean getClipboardAutosync() {
@@ -455,6 +460,9 @@ public class Options {
                     break;
                 case "power_off_on_close":
                     options.powerOffScreenOnClose = Boolean.parseBoolean(value);
+                    break;
+                case "accessibility_text":
+                    options.accessibilityText = Boolean.parseBoolean(value);
                     break;
                 case "clipboard_autosync":
                     options.clipboardAutosync = Boolean.parseBoolean(value);
