@@ -3332,7 +3332,9 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
             || opts->camera_facing != SC_CAMERA_FACING_ANY
             || opts->camera_fps
             || opts->camera_high_speed
-            || opts->camera_size) {
+            || opts->camera_size
+            || opts->camera_torch
+            || opts->camera_zoom) {
         LOGE("Camera options are only available with --video-source=camera");
         return false;
     }
