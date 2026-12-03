@@ -341,6 +341,7 @@ struct scrcpy_options {
     bool forward_key_repeat;
     bool legacy_paste;
     bool power_off_on_close;
+    bool accessibility_text;
     bool clipboard_autosync;
     bool downsize_on_error;
     bool tcpip;
