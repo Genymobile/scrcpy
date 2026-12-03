@@ -16,6 +16,12 @@ provides display and control of Android devices connected on USB (or over TCP/IP
 .SH OPTIONS
 
 .TP
+.B \-\-accessibility\-text
+Inject text that cannot be typed as key events (for example Chinese, Japanese or Korean characters committed by a computer input method, or emojis) by editing the focused text field through the accessibility API, without using the clipboard.
+
+This option is specific to \fB\-\-keyboard=sdk\fR and requires Android >= 7.
+
+.TP
 .B \-\-always\-on\-top
 Make scrcpy window always on top (above other windows).
 
