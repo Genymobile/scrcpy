@@ -51,7 +51,7 @@ main_scrcpy(int argc, char *argv[]) {
 
     bool term_title_saved = false;
 
-    if (!scrcpy_parse_args(&args, argc, argv)) {
+    if (!scrcpy_init_from_argv(&args, argc, argv)) {
         ret = SCRCPY_EXIT_FAILURE;
         goto end;
     }

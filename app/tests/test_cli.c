@@ -15,7 +15,7 @@ static void test_flag_version(void) {
 
     char *argv[] = {"scrcpy", "-v"};
 
-    bool ok = scrcpy_parse_args(&args, 2, argv);
+    bool ok = scrcpy_init_from_argv(&args, 2, argv);
     assert(ok);
     assert(!args.help);
     assert(args.version);
@@ -30,7 +30,7 @@ static void test_flag_help(void) {
 
     char *argv[] = {"scrcpy", "-h"};
 
-    bool ok = scrcpy_parse_args(&args, 2, argv);
+    bool ok = scrcpy_init_from_argv(&args, 2, argv);
     assert(ok);
     assert(args.help);
     assert(!args.version);
@@ -69,7 +69,7 @@ static void test_options(void) {
         "--window-borderless",
     };
 
-    bool ok = scrcpy_parse_args(&args, ARRAY_LEN(argv), argv);
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
     assert(ok);
 
     const struct scrcpy_options *opts = &args.opts;
@@ -110,7 +110,7 @@ static void test_options2(void) {
         "--record", "file.mp4", // cannot enable --no-playback without recording
     };
 
-    bool ok = scrcpy_parse_args(&args, ARRAY_LEN(argv), argv);
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
     assert(ok);
 
     const struct scrcpy_options *opts = &args.opts;
@@ -139,7 +139,7 @@ static void test_list_options(void) {
         "--list-apps",
     };
 
-    bool ok = scrcpy_parse_args(&args, ARRAY_LEN(argv), argv);
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
     assert(ok);
 
     const struct scrcpy_options *opts = &args.opts;
