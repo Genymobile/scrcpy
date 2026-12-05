@@ -2,11 +2,13 @@ apply plugin: 'com.android.application'
 
 android {
     namespace = 'com.genymobile.scrcpy'
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 2
+    buildToolsVersion = "37.0.0"
     defaultConfig {
         applicationId = "com.genymobile.scrcpy"
         minSdkVersion 21
-        targetSdkVersion 36
+        targetSdkVersion 37
         versionCode 50001
         versionName "5.0.1"
         testInstrumentationRunner = "android.support.test.runner.AndroidJUnitRunner"
