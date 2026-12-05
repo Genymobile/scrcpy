@@ -112,6 +112,7 @@ enum {
     OPT_IGNORE_VIDEO_ENCODER_CONSTRAINTS,
     OPT_NO_TERMINAL_TITLE,
     OPT_HWDEC,
+    OPT_ACCESSIBILITY_TEXT,
 };
 
 struct sc_option {
@@ -148,6 +149,17 @@ struct sc_getopt_adapter {
 };
 
 static const struct sc_option options[] = {
+    {
+        .longopt_id = OPT_ACCESSIBILITY_TEXT,
+        .longopt = "accessibility-text",
+        .text = "Inject text that cannot be typed as key events (for example "
+                "Chinese, Japanese or Korean characters committed by a "
+                "computer input method, or emojis) by editing the focused "
+                "text field through the accessibility API, without using the "
+                "clipboard.\n"
+                "This option is specific to --keyboard=sdk and requires "
+                "Android >= 7.",
+    },
     {
         .longopt_id = OPT_ALWAYS_ON_TOP,
         .longopt = "always-on-top",
@@ -2784,6 +2796,9 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
             case OPT_POWER_OFF_ON_CLOSE:
                 opts->power_off_on_close = true;
                 break;
+            case OPT_ACCESSIBILITY_TEXT:
+                opts->accessibility_text = true;
+                break;
             case OPT_VIDEO_BUFFER:
                 if (!parse_buffering_time(optarg, &opts->video_buffer)) {
                     return false;
@@ -3261,6 +3276,11 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
     if (opts->keyboard_input_mode != SC_KEYBOARD_INPUT_MODE_SDK) {
         if (opts->key_inject_mode == SC_KEY_INJECT_MODE_TEXT) {
             LOGE("--prefer-text is specific to --keyboard=sdk");
+            return false;
+        }
+
+        if (opts->accessibility_text) {
+            LOGE("--accessibility-text is specific to --keyboard=sdk");
             return false;
         }
 
