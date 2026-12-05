@@ -3021,6 +3021,13 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
         return false;
     }
 
+    return true;
+}
+
+static bool
+validate_args(struct scrcpy_cli_args *args) {
+    struct scrcpy_options *opts = &args->opts;
+
     // If a TCP/IP address is provided, then tcpip must be enabled
     assert(opts->tcpip || !opts->tcpip_dst);
 
@@ -3670,5 +3677,9 @@ scrcpy_parse_args(struct scrcpy_cli_args *args, int argc, char *argv[]) {
 
     assert(args->pause_on_exit != SC_PAUSE_ON_EXIT_UNDEFINED);
 
-    return ret;
+    if (!ret) {
+        return false;
+    }
+
+    return validate_args(args);
 }
