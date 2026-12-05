@@ -103,6 +103,7 @@ _scrcpy() {
         --v4l2-sink=
         -v --version
         -V --verbosity=
+        --vd-name=
         --video-buffer=
         --video-codec=
         --video-codec-options=
@@ -236,6 +237,7 @@ _scrcpy() {
         |--tunnel-port \
         |--v4l2-buffer \
         |--v4l2-sink \
+        |--vd-name \
         |--video-buffer \
         |--video-codec-options \
         |--video-encoder \

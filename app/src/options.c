@@ -115,6 +115,7 @@ const struct scrcpy_options scrcpy_options_default = {
     .mouse_hover = true,
     .audio_dup = false,
     .new_display = NULL,
+    .vd_name = NULL,
     .start_app = NULL,
     .angle = NULL,
     .vd_destroy_content = true,

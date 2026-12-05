@@ -112,3 +112,15 @@ To make it appear on the local display, use `--display-ime-policy=local`:
 scrcpy --display-id=1 --display-ime-policy=local
 scrcpy --new-display --display-ime-policy=local
 ```
+
+
+## Display name
+
+By default, the virtual display created by scrcpy is named "scrcpy". To give it
+a custom name, use `--vd-name`:
+
+```bash
+scrcpy --new-display --vd-name=mydisplay
+```
+
+This also applies to the virtual display created to mirror an existing display.

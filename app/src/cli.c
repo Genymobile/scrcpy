@@ -112,6 +112,7 @@ enum {
     OPT_IGNORE_VIDEO_ENCODER_CONSTRAINTS,
     OPT_NO_TERMINAL_TITLE,
     OPT_HWDEC,
+    OPT_VD_NAME,
 };
 
 struct sc_option {
@@ -981,6 +982,13 @@ static const struct sc_option options[] = {
                 "V4L2 sink.\n"
                 "Default is 0 (no buffering).\n"
                 "This option is only available on Linux.",
+    },
+    {
+        .longopt_id = OPT_VD_NAME,
+        .longopt = "vd-name",
+        .argdesc = "name",
+        .text = "Set the name of the virtual display created by scrcpy.\n"
+                "Default is \"scrcpy\".",
     },
     {
         .longopt_id = OPT_VIDEO_BUFFER,
@@ -2967,6 +2975,13 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
             case OPT_NO_VD_SYSTEM_DECORATIONS:
                 opts->vd_system_decorations = false;
                 break;
+            case OPT_VD_NAME:
+                if (!*optarg) {
+                    LOGE("Virtual display name must not be empty");
+                    return false;
+                }
+                opts->vd_name = optarg;
+                break;
             case OPT_DISPLAY_IME_POLICY:
                 if (!parse_display_ime_policy(optarg,
                                               &opts->display_ime_policy)) {
@@ -3303,6 +3318,11 @@ validate_args(struct scrcpy_cli_args *args) {
         if (opts->display_ime_policy != SC_DISPLAY_IME_POLICY_UNDEFINED) {
             LOGE("--display-ime-policy is only available with "
                  "--video-source=display");
+            return false;
+        }
+
+        if (opts->vd_name) {
+            LOGE("--vd-name is only available with --video-source=display");
             return false;
         }
 
