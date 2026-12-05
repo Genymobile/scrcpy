@@ -112,7 +112,12 @@ public final class LogUtils {
         StringBuilder builder = new StringBuilder();
         Size size = displayInfo.getSize();
         builder.append(size.getWidth()).append("x").append(size.getHeight());
-        builder.append(", ").append(displayInfo.getDpi()).append("dpi");
+
+        int dpi = displayInfo.getDpi();
+        if (dpi > 1) {
+            // When the display is only used for mirroring, the reported dpi is 1: ignore it
+            builder.append(' ').append(dpi).append("dpi");
+        }
         String typeName = getDisplayTypeName(displayInfo.getType());
         if (typeName != null) {
             builder.append(", ").append(typeName);
