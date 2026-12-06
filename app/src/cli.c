@@ -3648,7 +3648,7 @@ scrcpy_launched_by_double_click(void) {
 #endif
 
 bool
-scrcpy_parse_args(struct scrcpy_cli_args *args, int argc, char *argv[]) {
+scrcpy_init_from_argv(struct scrcpy_cli_args *args, int argc, char *argv[]) {
     struct sc_getopt_adapter adapter;
     if (!sc_getopt_adapter_init(&adapter)) {
         LOGW("Could not create getopt adapter");

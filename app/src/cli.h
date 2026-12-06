@@ -25,7 +25,7 @@ void
 scrcpy_print_usage(const char *arg0);
 
 bool
-scrcpy_parse_args(struct scrcpy_cli_args *args, int argc, char *argv[]);
+scrcpy_init_from_argv(struct scrcpy_cli_args *args, int argc, char *argv[]);
 
 #ifdef SC_TEST
 bool
