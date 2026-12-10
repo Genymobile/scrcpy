@@ -451,6 +451,9 @@ end:
     if (audio_pkt) {
         av_packet_free(&audio_pkt);
     }
+    if (video_pkt_previous) {
+        av_packet_free(&video_pkt_previous);
+    }
 
     return !error;
 }
