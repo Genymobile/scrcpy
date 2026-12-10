@@ -84,7 +84,7 @@ public final class OpenGLRunner {
             throw new OpenGLException("Asynchronous OpenGL runner init failed", throwable);
         }
 
-        // Synchronization is ok: inputSurface is written before sem.release() and read after sem.acquire()
+        // Synchronization is ok: executeSynchronouslyOn() returns only after the callable (which writes inputSurface) has completed
         return inputSurface;
     }
 
