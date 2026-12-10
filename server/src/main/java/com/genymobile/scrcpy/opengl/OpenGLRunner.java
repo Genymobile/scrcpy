@@ -109,6 +109,7 @@ public final class OpenGLRunner {
                 EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
                 EGL14.EGL_NONE
         };
+        // @formatter:on
 
         EGLConfig[] configs = new EGLConfig[1];
         int[] numConfigs = new int[1];
@@ -124,6 +125,8 @@ public final class OpenGLRunner {
                 EGL14.EGL_CONTEXT_CLIENT_VERSION, 2,
                 EGL14.EGL_NONE
         };
+        // @formatter:on
+
         eglContext = EGL14.eglCreateContext(eglDisplay, eglConfig, EGL14.EGL_NO_CONTEXT, contextAttribList, 0);
         if (eglContext == null) {
             EGL14.eglTerminate(eglDisplay);
