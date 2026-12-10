@@ -396,12 +396,13 @@ sc_recorder_process_packets(struct sc_recorder *recorder) {
                                              - video_pkt_previous->pts;
 
                 bool ok = sc_recorder_write_video(recorder, video_pkt_previous);
-                av_packet_free(&video_pkt_previous);
                 if (!ok) {
                     LOGE("Could not record video packet");
                     error = true;
                     goto end;
                 }
+
+                av_packet_free(&video_pkt_previous);
             }
 
             video_pkt_previous = video_pkt;
