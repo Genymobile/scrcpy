@@ -425,18 +425,17 @@ sc_recorder_process_packets(struct sc_recorder *recorder) {
     }
 
     // Write the last video packet
-    AVPacket *last = video_pkt_previous;
-    if (last) {
+    if (video_pkt_previous) {
         // assign an arbitrary duration to the last packet
-        last->duration = 100000;
-        bool ok = sc_recorder_write_video(recorder, last);
+        video_pkt_previous->duration = 100000;
+        bool ok = sc_recorder_write_video(recorder, video_pkt_previous);
         if (!ok) {
             // failing to write the last frame is not very serious, no
             // future frame may depend on it, so the resulting file
             // will still be valid
             LOGW("Could not record last packet");
         }
-        av_packet_free(&last);
+        av_packet_free(&video_pkt_previous);
     }
 
     int ret = av_write_trailer(recorder->ctx);
