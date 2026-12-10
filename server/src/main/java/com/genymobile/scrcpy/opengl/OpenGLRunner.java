@@ -17,7 +17,6 @@ import android.os.HandlerThread;
 import android.view.Surface;
 
 import java.util.concurrent.Callable;
-import java.util.concurrent.Semaphore;
 
 public final class OpenGLRunner {
 
@@ -201,35 +200,33 @@ public final class OpenGLRunner {
     }
 
     public void stopAndRelease() {
-        final Semaphore sem = new Semaphore(0);
-
-        handler.post(() -> {
-            stopped = true;
-            surfaceTexture.setOnFrameAvailableListener(null, handler);
-
-            filter.release();
-
-            int[] textures = {textureId};
-            GLES20.glDeleteTextures(1, textures, 0);
-            GLUtils.checkGlError();
-
-            EGL14.eglDestroySurface(eglDisplay, eglSurface);
-            EGL14.eglDestroyContext(eglDisplay, eglContext);
-            EGL14.eglTerminate(eglDisplay);
-            eglDisplay = EGL14.EGL_NO_DISPLAY;
-            eglContext = EGL14.EGL_NO_CONTEXT;
-            eglSurface = EGL14.EGL_NO_SURFACE;
-            surfaceTexture.release();
-            inputSurface.release();
-
-            sem.release();
-        });
-
         try {
-            sem.acquire();
-        } catch (InterruptedException e) {
-            // Behave as if this method call was synchronous
-            Thread.currentThread().interrupt();
+            Threads.executeSynchronouslyOn(handler, () -> {
+                stopped = true;
+                surfaceTexture.setOnFrameAvailableListener(null, handler);
+
+                filter.release();
+
+                int[] textures = {textureId};
+                GLES20.glDeleteTextures(1, textures, 0);
+                GLUtils.checkGlError();
+
+                EGL14.eglDestroySurface(eglDisplay, eglSurface);
+                EGL14.eglDestroyContext(eglDisplay, eglContext);
+                EGL14.eglTerminate(eglDisplay);
+                eglDisplay = EGL14.EGL_NO_DISPLAY;
+                eglContext = EGL14.EGL_NO_CONTEXT;
+                eglSurface = EGL14.EGL_NO_SURFACE;
+                surfaceTexture.release();
+                inputSurface.release();
+
+                return null;
+            });
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable t) {
+            // Cannot happen: the callable does not throw any checked exception
+            throw new AssertionError(t);
         }
     }
 }
