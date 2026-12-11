@@ -9,8 +9,8 @@ android {
         applicationId = "com.genymobile.scrcpy"
         minSdkVersion 21
         targetSdkVersion 37
-        versionCode 50001
-        versionName "5.0.1"
+        versionCode 50100
+        versionName "5.1"
         testInstrumentationRunner = "android.support.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
