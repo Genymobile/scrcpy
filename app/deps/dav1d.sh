@@ -3,9 +3,9 @@ set -ex
 . $(dirname ${BASH_SOURCE[0]})/_init
 process_args "$@"
 
-VERSION=1.5.4
+VERSION=1.5.5
 URL="https://downloads.videolan.org/pub/videolan/dav1d/$VERSION/dav1d-$VERSION.tar.xz"
-SHA256SUM=686616b7c69eb88d44459391ab25cac13b6647a3b288835c5784e71c1514a5c5
+SHA256SUM=ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e
 
 PROJECT_DIR="dav1d-$VERSION"
 FILENAME="$PROJECT_DIR.tar.xz"
