@@ -232,4 +232,8 @@ sc_screen_disable_hwdec(struct sc_screen *screen) {
     return sc_texture_disable_hwdec(&screen->tex);
 }
 
+// copy a screenshot of the display to the system clipboard
+void
+sc_screen_copy_to_clipboard(struct sc_screen *screen);
+
 #endif
