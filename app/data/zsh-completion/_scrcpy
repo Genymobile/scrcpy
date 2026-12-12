@@ -8,6 +8,7 @@
 local arguments
 
 arguments=(
+    '--accessibility-text[Inject text that cannot be typed as key events via the accessibility API]'
     '--always-on-top[Make scrcpy window always on top \(above other windows\)]'
     '--angle=[Rotate the video content by a custom angle, in degrees]'
     '--audio-bit-rate=[Encode the audio at the given bit-rate]'

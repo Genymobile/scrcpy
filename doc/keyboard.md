@@ -55,6 +55,25 @@ scrcpy --raw-key-events
 [prefertext]: https://github.com/Genymobile/scrcpy/issues/650#issuecomment-512945343
 
 
+### Non-ASCII text
+
+Text events can only be injected for characters which can be typed on a virtual
+keyboard (ASCII and some accented characters). Other characters, like Chinese,
+Japanese or Korean text committed by an input method on the computer, or emojis,
+are dropped.
+
+To inject them anyway, the focused text field can be edited directly through the
+accessibility API (this does not use the clipboard):
+
+```bash
+scrcpy --accessibility-text
+```
+
+Only text which cannot be injected as key events is handled this way. It does
+not work for password fields, nor for text fields which do not support
+accessibility editing.
+
+
 ### Key repeat
 
 By default, holding a key down generates repeated key events. Ths can cause
