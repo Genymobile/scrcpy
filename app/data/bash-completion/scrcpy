@@ -182,7 +182,7 @@ _scrcpy() {
             return
             ;;
         --render-driver)
-            COMPREPLY=($(compgen -W 'direct3d opengl opengles2 opengles metal software' -- "$cur"))
+            COMPREPLY=($(compgen -W 'direct3d direct3d11 direct3d12 opengl opengles2 metal vulkan gpu software' -- "$cur"))
             return
             ;;
         --render-fit)

@@ -828,8 +828,9 @@ static const struct sc_option options[] = {
         .argdesc = "name",
         .text = "Request SDL to use the given render driver (this is just a "
                 "hint).\n"
-                "Supported names are currently \"direct3d\", \"opengl\", "
-                "\"opengles2\", \"opengles\", \"metal\" and \"software\".\n"
+                "Supported names are currently \"direct3d\", \"direct3d11\", "
+                "\"direct3d12\", \"opengl\", \"opengles2\", \"metal\", "
+                "\"vulkan\", \"gpu\" and \"software\".\n"
                 "<https://wiki.libsdl.org/SDL_HINT_RENDER_DRIVER>",
     },
     {
