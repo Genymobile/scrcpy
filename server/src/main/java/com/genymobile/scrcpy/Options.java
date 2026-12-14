@@ -67,6 +67,7 @@ public class Options {
     private NewDisplay newDisplay;
     private boolean vdDestroyContent = true;
     private boolean vdSystemDecorations = true;
+    private boolean vdDesktopMode;
     private String vdName = "scrcpy";
     private boolean flexDisplay;
 
@@ -266,6 +267,10 @@ public class Options {
 
     public boolean getVDSystemDecorations() {
         return vdSystemDecorations;
+    }
+
+    public boolean getVDDesktopMode() {
+        return vdDesktopMode;
     }
 
     public String getVDName() {
@@ -534,6 +539,9 @@ public class Options {
                     break;
                 case "vd_system_decorations":
                     options.vdSystemDecorations = Boolean.parseBoolean(value);
+                    break;
+                case "vd_desktop_mode":
+                    options.vdDesktopMode = Boolean.parseBoolean(value);
                     break;
                 case "vd_name":
                     if (value.isEmpty()) {

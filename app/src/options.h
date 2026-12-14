@@ -369,6 +369,7 @@ struct scrcpy_options {
     const char *start_app;
     bool vd_destroy_content;
     bool vd_system_decorations;
+    bool vd_desktop_mode;
     bool camera_torch;
     bool keep_active;
     bool flex_display;

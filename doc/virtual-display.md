@@ -91,6 +91,21 @@ Note that if no app is started, no content will be rendered, so no video frame
 will be produced at all.
 
 
+## Desktop mode
+
+On Android 17, on some devices (for example Pixel 11), the launcher of the
+virtual display fails to start apps unless the display is eligible for desktop
+mode. To make it eligible, use `--vd-desktop-mode`:
+
+```bash
+scrcpy --new-display --vd-desktop-mode
+```
+
+As a consequence, apps may be opened in floating windows.
+
+This option is incompatible with `--no-vd-system-decorations`.
+
+
 ## Destroy on close
 
 By default, when the virtual display is closed, the running apps are destroyed.

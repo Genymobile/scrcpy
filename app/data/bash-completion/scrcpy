@@ -103,6 +103,7 @@ _scrcpy() {
         --v4l2-sink=
         -v --version
         -V --verbosity=
+        --vd-desktop-mode
         --vd-name=
         --video-buffer=
         --video-codec=
