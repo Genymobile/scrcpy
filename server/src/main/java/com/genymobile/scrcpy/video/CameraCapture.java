@@ -111,9 +111,12 @@ public class CameraCapture extends SurfaceCapture {
 
         cameraThread = new HandlerThread("camera");
         cameraThread.start();
-        cameraHandler = new Handler(cameraThread.getLooper());
-        cameraExecutor = new HandlerExecutor(cameraHandler);
 
+        Handler handler = new Handler(cameraThread.getLooper());
+        setCameraHandler(handler); // synchronized
+        cameraExecutor = new HandlerExecutor(handler);
+
+        boolean initialized = false;
         try {
             cameraId = selectCamera(explicitCameraId, cameraFacing);
             if (cameraId == null) {
@@ -122,8 +125,14 @@ public class CameraCapture extends SurfaceCapture {
 
             Ln.i("Using camera '" + cameraId + "'");
             cameraDevice = openCamera(cameraId);
+            initialized = true;
         } catch (CameraAccessException | InterruptedException e) {
             throw new IOException(e);
+        } finally {
+            if (!initialized) {
+                // release() is not called if init fails
+                cameraThread.quitSafely();
+            }
         }
     }
 
@@ -152,7 +161,13 @@ public class CameraCapture extends SurfaceCapture {
         filter.addAngle(angle);
 
         transform = filter.getInverseTransform();
-        videoSize = filter.getOutputSize().constrain(videoConstraints);
+        videoSize = filter.getOutputSize().align(videoConstraints.getAlignment());
+
+        if (!videoSize.equals(captureSize) && transform == null) {
+            // The camera stream can only be rendered on a surface matching the input size.
+            // If the video constraints change the size, an intermediate OpenGL filter is required.
+            transform = AffineMatrix.IDENTITY;
+        }
     }
 
     private static String selectCamera(String explicitCameraId, CameraFacing cameraFacing) throws CameraAccessException, ConfigurationException {
@@ -351,6 +366,14 @@ public class CameraCapture extends SurfaceCapture {
     public void stop() {
         cameraHandler.post(() -> {
             assertCameraThread();
+            if (currentSession != null) {
+                try {
+                    currentSession.stopRepeating();
+                } catch (CameraAccessException | IllegalStateException e) {
+                    // The session may already be closed (for example if the camera has been disconnected)
+                    Ln.d("Could not stop repeating capture request: " + e.getMessage());
+                }
+            }
             currentSession = null;
             requestBuilder = null;
             started = false;
@@ -403,6 +426,10 @@ public class CameraCapture extends SurfaceCapture {
                 Ln.w("Camera disconnected");
                 disconnected.set(true);
                 getCaptureControl().reset(CaptureControl.RESET_REASON_TERMINATED);
+                if (future.completeExceptionally(new CameraAccessException(CameraAccessException.CAMERA_DISCONNECTED))) {
+                    // The camera device was not returned to the caller, close it here
+                    camera.close();
+                }
             }
 
             @Override
@@ -424,7 +451,14 @@ public class CameraCapture extends SurfaceCapture {
                         cameraAccessExceptionErrorCode = CameraAccessException.CAMERA_ERROR;
                         break;
                 }
-                future.completeExceptionally(new CameraAccessException(cameraAccessExceptionErrorCode));
+
+                Ln.e("Camera error: " + error);
+                disconnected.set(true);
+                getCaptureControl().reset(CaptureControl.RESET_REASON_TERMINATED);
+                if (future.completeExceptionally(new CameraAccessException(cameraAccessExceptionErrorCode))) {
+                    // The camera device was not returned to the caller, close it here
+                    camera.close();
+                }
             }
         }, cameraHandler);
 
@@ -463,8 +497,21 @@ public class CameraCapture extends SurfaceCapture {
         return disconnected.get();
     }
 
+    private synchronized void setCameraHandler(Handler cameraHandler) {
+        this.cameraHandler = cameraHandler;
+    }
+
+    private synchronized Handler getCameraHandler() {
+        return cameraHandler;
+    }
+
     public void setTorchEnabled(boolean enabled) {
-        cameraHandler.post(() -> {
+        Handler handler = getCameraHandler(); // synchronized
+        if (handler == null) {
+            Ln.w("Camera torch request before initialization ignored");
+            return;
+        }
+        handler.post(() -> {
             assertCameraThread();
             if (currentSession != null && requestBuilder != null) {
                 try {
@@ -481,7 +528,12 @@ public class CameraCapture extends SurfaceCapture {
 
     @TargetApi(AndroidVersions.API_30_ANDROID_11)
     private void zoom(boolean in) {
-        cameraHandler.post(() -> {
+        Handler handler = getCameraHandler(); // synchronized
+        if (handler == null) {
+            Ln.w("Camera zoom request before initialization ignored");
+            return;
+        }
+        handler.post(() -> {
             assertCameraThread();
             if (currentSession != null && requestBuilder != null) {
                 // Always align to log values

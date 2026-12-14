@@ -50,12 +50,12 @@ Install the required packages from your package manager.
 
 ```bash
 # runtime dependencies
-sudo apt install ffmpeg libsdl3-0 adb libusb-1.0-0
+sudo apt install ffmpeg libsdl3-0 adb libusb-1.0-0 va-driver-all
 
 # client build dependencies
 sudo apt install gcc git pkg-config meson ninja-build libsdl3-dev \
                  libavcodec-dev libavdevice-dev libavformat-dev libavutil-dev \
-                 libswresample-dev libusb-1.0-0-dev libv4l-dev
+                 libswresample-dev libusb-1.0-0-dev libv4l-dev libdrm-dev
 
 # server build dependencies
 sudo apt install openjdk-17-jdk
@@ -77,7 +77,8 @@ pip3 install meson
 sudo dnf install https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm
 
 # client build dependencies
-sudo dnf install SDL3-devel ffms2-devel libusb1-devel libavdevice-free-devel meson gcc make
+sudo dnf install SDL3-devel ffms2-devel libusb1-devel libavdevice-free-devel \
+                 libdrm-devel meson gcc make
 
 # server build dependencies
 sudo dnf install java-devel
@@ -236,10 +237,10 @@ install` must be run as root)._
 
 #### Option 2: Use prebuilt server
 
- - [`scrcpy-server-v4.0`][direct-scrcpy-server]  
-   <sub>SHA-256: `84924bd564a1eb6089c872c7521f968058977f91f5ff02514a8c74aff3210f3a`</sub>
+ - [`scrcpy-server-v5.1`][direct-scrcpy-server]  
+   <sub>SHA-256: `7adb82c9634e015df3b34d7eef44a2a0fde4cd2a5d302a886e438e47f15c1739`</sub>
 
-[direct-scrcpy-server]: https://github.com/Genymobile/scrcpy/releases/download/v4.0/scrcpy-server-v4.0
+[direct-scrcpy-server]: https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-server-v5.1
 
 Download the prebuilt server somewhere, and specify its path during the Meson
 configuration:

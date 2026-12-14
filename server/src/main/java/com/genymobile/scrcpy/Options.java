@@ -67,9 +67,11 @@ public class Options {
     private NewDisplay newDisplay;
     private boolean vdDestroyContent = true;
     private boolean vdSystemDecorations = true;
+    private String vdName = "scrcpy";
     private boolean flexDisplay;
 
     private boolean keepActive;
+    private boolean ignoreVideoEncoderConstraints;
 
     private Orientation.Lock captureOrientationLock = Orientation.Lock.Unlocked;
     private Orientation captureOrientation = Orientation.Orient0;
@@ -266,12 +268,20 @@ public class Options {
         return vdSystemDecorations;
     }
 
+    public String getVDName() {
+        return vdName;
+    }
+
     public boolean getKeepActive() {
         return keepActive;
     }
 
     public boolean getFlexDisplay() {
         return flexDisplay;
+    }
+
+    public boolean getIgnoreVideoEncoderConstraints() {
+        return ignoreVideoEncoderConstraints;
     }
 
     public boolean getList() {
@@ -525,6 +535,12 @@ public class Options {
                 case "vd_system_decorations":
                     options.vdSystemDecorations = Boolean.parseBoolean(value);
                     break;
+                case "vd_name":
+                    if (value.isEmpty()) {
+                        throw new IllegalArgumentException("vd_name must not be empty");
+                    }
+                    options.vdName = value;
+                    break;
                 case "flex_display":
                     options.flexDisplay = Boolean.parseBoolean(value);
                     break;
@@ -538,6 +554,9 @@ public class Options {
                     break;
                 case "keep_active":
                     options.keepActive = Boolean.parseBoolean(value);
+                    break;
+                case "ignore_video_encoder_constraints":
+                    options.ignoreVideoEncoderConstraints = Boolean.parseBoolean(value);
                     break;
                 case "send_device_meta":
                     options.sendDeviceMeta = Boolean.parseBoolean(value);

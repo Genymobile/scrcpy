@@ -26,6 +26,7 @@ import android.os.IBinder;
 import android.view.Surface;
 
 import java.io.IOException;
+import java.util.Locale;
 
 public class ScreenCapture extends SurfaceCapture {
 
@@ -35,6 +36,7 @@ public class ScreenCapture extends SurfaceCapture {
     private Orientation.Lock captureOrientationLock;
     private Orientation captureOrientation;
     private final float angle;
+    private final String vdName;
 
     private VideoConstraints videoConstraints;
 
@@ -59,6 +61,7 @@ public class ScreenCapture extends SurfaceCapture {
         assert captureOrientationLock != null;
         assert captureOrientation != null;
         this.angle = options.getAngle();
+        this.vdName = options.getVDName();
     }
 
     @Override
@@ -130,10 +133,10 @@ public class ScreenCapture extends SurfaceCapture {
 
         try {
             virtualDisplay = ServiceManager.getDisplayManager()
-                    .createVirtualDisplay("scrcpy", inputSize.getWidth(), inputSize.getHeight(), displayId, surface);
+                    .createVirtualDisplay(vdName, inputSize.getWidth(), inputSize.getHeight(), displayId, surface);
             Ln.d("Display: using DisplayManager API");
         } catch (Exception displayManagerException) {
-            if (Build.BRAND.equalsIgnoreCase("oculus") && Build.MODEL.toLowerCase().startsWith("quest")) {
+            if (Build.BRAND.equalsIgnoreCase("oculus") && Build.MODEL.toLowerCase(Locale.ROOT).startsWith("quest")) {
                 // Workaround for buggy createVirtualDisplay on Quest
                 try {
                     virtualDisplay = (VirtualDisplay) VirtualDisplay.class.getDeclaredConstructors()[0].newInstance(null, null, null, surface);

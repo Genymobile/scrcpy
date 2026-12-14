@@ -11,6 +11,8 @@
 
 #define SC_PACKET_HEADER_SIZE 12
 
+#define SC_PACKET_MAX_SIZE (64 * 1024 * 1024)
+
 #define SC_PACKET_FLAG_CONFIG    (UINT64_C(1) << 62)
 #define SC_PACKET_FLAG_KEY_FRAME (UINT64_C(1) << 61)
 
@@ -21,6 +23,8 @@ sc_demuxer_to_avcodec_id(uint32_t codec_id) {
 #define SC_CODEC_ID_H264 UINT32_C(0x68323634) // "h264" in ASCII
 #define SC_CODEC_ID_H265 UINT32_C(0x68323635) // "h265" in ASCII
 #define SC_CODEC_ID_AV1 UINT32_C(0x00617631) // "av1" in ASCII
+#define SC_CODEC_ID_VP8 UINT32_C(0x00767038) // "vp8" in ASCII
+#define SC_CODEC_ID_VP9 UINT32_C(0x00767039) // "vp9" in ASCII
 #define SC_CODEC_ID_OPUS UINT32_C(0x6f707573) // "opus" in ASCII
 #define SC_CODEC_ID_AAC UINT32_C(0x00616163) // "aac" in ASCII
 #define SC_CODEC_ID_FLAC UINT32_C(0x666c6163) // "flac" in ASCII
@@ -31,12 +35,11 @@ sc_demuxer_to_avcodec_id(uint32_t codec_id) {
         case SC_CODEC_ID_H265:
             return AV_CODEC_ID_HEVC;
         case SC_CODEC_ID_AV1:
-#ifdef SCRCPY_LAVC_HAS_AV1
             return AV_CODEC_ID_AV1;
-#else
-            LOGE("AV1 not supported by this FFmpeg version");
-            return AV_CODEC_ID_NONE;
-#endif
+        case SC_CODEC_ID_VP8:
+            return AV_CODEC_ID_VP8;
+        case SC_CODEC_ID_VP9:
+            return AV_CODEC_ID_VP9;
         case SC_CODEC_ID_OPUS:
             return AV_CODEC_ID_OPUS;
         case SC_CODEC_ID_AAC:
@@ -76,7 +79,7 @@ sc_demuxer_recv_header(struct sc_demuxer *demuxer,
     // which only contains a 12-byte header:
     //
     //  byte 0   byte 1   byte 2   byte 3
-    // 10000000 00000000 00000000 0000000.
+    // 10000000 00000000 00000000 0000000R
     // ^<------------------------------->^
     // |               padding           |
     //  `- session packet flag            `- client resized flag
@@ -94,6 +97,8 @@ sc_demuxer_recv_header(struct sc_demuxer *demuxer,
     //  <-------------> <-----> <-----------------------------...
     //        PTS        packet        raw packet
     //                    size
+    //  <--------------------->
+    //       frame header
     //
     // The most significant bits of the PTS are used for packet flags:
     //
@@ -140,6 +145,12 @@ sc_demuxer_recv_packet(struct sc_demuxer *demuxer, const uint8_t *header,
         return false;
     }
 
+    if (len > SC_PACKET_MAX_SIZE) {
+        LOGE("Invalid packet length: %" PRIu32 " (max %d)", len,
+             SC_PACKET_MAX_SIZE);
+        return false;
+    }
+
     if (av_new_packet(packet, len)) {
         LOG_OOM();
         return false;
@@ -149,6 +160,20 @@ sc_demuxer_recv_packet(struct sc_demuxer *demuxer, const uint8_t *header,
     if (r < 0 || ((uint32_t) r) < len) {
         av_packet_unref(packet);
         return false;
+    }
+
+    if (demuxer->set_recv_date) {
+        sc_tick recv_date = sc_tick_now();
+
+        // Store the recv date as an opaque ref
+        packet->opaque_ref = av_buffer_alloc(sizeof(sc_tick));
+        if (!packet->opaque_ref) {
+            av_packet_unref(packet);
+            LOG_OOM();
+            return false;
+        }
+
+        *(sc_tick *) packet->opaque_ref->data = recv_date;
     }
 
     if (pts_flags & SC_PACKET_FLAG_CONFIG) {
@@ -202,68 +227,59 @@ run_demuxer(void *data) {
         goto end;
     }
 
-    const AVCodec *codec = avcodec_find_decoder(codec_id);
-    if (!codec) {
-        LOGE("Demuxer '%s': stream disabled due to missing decoder",
-             demuxer->name);
-        sc_packet_source_sinks_disable(&demuxer->packet_source);
-        goto end;
-    }
+    enum AVMediaType codec_type = avcodec_get_type(codec_id);
 
-    AVCodecContext *codec_ctx = avcodec_alloc_context3(codec);
-    if (!codec_ctx) {
+    AVCodecParameters *params = avcodec_parameters_alloc();
+    if (!params) {
         LOG_OOM();
         goto end;
     }
 
-    codec_ctx->flags |= AV_CODEC_FLAG_LOW_DELAY;
+    params->codec_type = codec_type;
+    params->codec_id = codec_id;
 
     uint8_t header[SC_PACKET_HEADER_SIZE];
     struct sc_stream_session session_data;
 
     struct sc_stream_session *session = NULL;
-    if (codec->type == AVMEDIA_TYPE_VIDEO) {
+    if (codec_type == AVMEDIA_TYPE_VIDEO) {
         bool ok = sc_demuxer_recv_header(demuxer, header);
         if (!ok) {
-            goto finally_free_context;
+            goto finally_free_params;
         }
 
         if (!sc_demuxer_is_session(header)) {
             LOGE("Unexpected packet (not a session header)");
-            goto finally_free_context;
+            goto finally_free_params;
         }
 
         session = &session_data;
         sc_demuxer_parse_session(header, session);
 
-        codec_ctx->width = session_data.video.width;
-        codec_ctx->height = session_data.video.height;
-        codec_ctx->pix_fmt = AV_PIX_FMT_YUV420P;
+        if (!session_data.video.width || !session_data.video.height) {
+            LOGE("Invalid session video size: %" PRIu32 "x%" PRIu32,
+                 session_data.video.width, session_data.video.height);
+            goto finally_free_params;
+        }
+
+        params->width = session_data.video.width;
+        params->height = session_data.video.height;
+        params->format = AV_PIX_FMT_YUV420P;
 
     } else {
         // Hardcoded audio properties
-#ifdef SCRCPY_LAVU_HAS_CHLAYOUT
-        codec_ctx->ch_layout = (AVChannelLayout) AV_CHANNEL_LAYOUT_STEREO;
-#else
-        codec_ctx->channel_layout = AV_CH_LAYOUT_STEREO;
-        codec_ctx->channels = 2;
-#endif
-        codec_ctx->sample_rate = 48000;
+        params->ch_layout = (AVChannelLayout) AV_CHANNEL_LAYOUT_STEREO;
+        params->sample_rate = 48000;
 
         if (raw_codec_id == SC_CODEC_ID_FLAC) {
             // The sample_fmt is not set by the FLAC decoder
-            codec_ctx->sample_fmt = AV_SAMPLE_FMT_S16;
+            params->format = AV_SAMPLE_FMT_S16;
         }
     }
 
-    if (avcodec_open2(codec_ctx, codec, NULL) < 0) {
-        LOGE("Demuxer '%s': could not open codec", demuxer->name);
-        goto finally_free_context;
-    }
-
-    if (!sc_packet_source_sinks_open(&demuxer->packet_source, codec_ctx,
+    if (!sc_packet_source_sinks_open(&demuxer->packet_source, params,
                                      session)) {
-        goto finally_free_context;
+        goto finally_free_params;
     }
 
     // Config packets must be merged with the next non-config packet only for
@@ -293,10 +309,10 @@ run_demuxer(void *data) {
 
         if (sc_demuxer_is_session(header)) {
             sc_demuxer_parse_session(header, &session_data);
-            ok = sc_packet_source_sinks_push_session(&demuxer->packet_source,
-                                                     &session_data);
-            if (!ok) {
-                // The sink already logged its concrete error
+            enum sc_sink_result result =
+                sc_packet_source_sinks_push_session(&demuxer->packet_source,
+                                                    &session_data);
+            if (result != SC_SINK_OK) {
                 break;
             }
         } else {
@@ -306,7 +322,7 @@ run_demuxer(void *data) {
             }
 
             if (must_merge_config_packet) {
-                // Prepend any config packet to the next media packet
+                // Prepend the last config packet to every key frame
                 ok = sc_packet_merger_merge(&merger, packet);
                 if (!ok) {
                     av_packet_unref(packet);
@@ -314,10 +330,10 @@ run_demuxer(void *data) {
                 }
             }
 
-            ok = sc_packet_source_sinks_push(&demuxer->packet_source, packet);
+            enum sc_sink_result result =
+                sc_packet_source_sinks_push(&demuxer->packet_source, packet);
             av_packet_unref(packet);
-            if (!ok) {
-                // The sink already logged its concrete error
+            if (result != SC_SINK_OK) {
                 break;
             }
         }
@@ -332,8 +348,8 @@ run_demuxer(void *data) {
     av_packet_free(&packet);
 finally_close_sinks:
     sc_packet_source_sinks_close(&demuxer->packet_source);
-finally_free_context:
-    avcodec_free_context(&codec_ctx);
+finally_free_params:
+    avcodec_parameters_free(&params);
 end:
     demuxer->cbs->on_ended(demuxer, status, demuxer->cbs_userdata);
 
@@ -342,12 +358,15 @@ end:
 
 void
 sc_demuxer_init(struct sc_demuxer *demuxer, const char *name, sc_socket socket,
+                bool set_recv_date,
                 const struct sc_demuxer_callbacks *cbs, void *cbs_userdata) {
     assert(socket != SC_SOCKET_NONE);
 
     demuxer->name = name; // statically allocated
     demuxer->socket = socket;
     sc_packet_source_init(&demuxer->packet_source);
+
+    demuxer->set_recv_date = set_recv_date;
 
     assert(cbs && cbs->on_ended);
 

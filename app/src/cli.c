@@ -112,6 +112,10 @@ enum {
     OPT_KEEP_ACTIVE,
     OPT_BACKGROUND_COLOR,
     OPT_RENDER_FIT,
+    OPT_IGNORE_VIDEO_ENCODER_CONSTRAINTS,
+    OPT_NO_TERMINAL_TITLE,
+    OPT_HWDEC,
+    OPT_VD_NAME,
 };
 
 struct sc_option {
@@ -432,6 +436,25 @@ static const struct sc_option options[] = {
         .text = "Print this help.",
     },
     {
+        .longopt_id = OPT_HWDEC,
+        .longopt = "hwdec",
+        .argdesc = "mode",
+        .text = "Configure hardware video decoding on the computer.\n"
+                "Possible values are \"auto\" (the first available hardware "
+                "decoder, software decoding otherwise), \"disabled\" "
+                "(always use software decoding), \"vaapi\" (Linux only), "
+                "\"d3d11va\" (Windows only) and \"videotoolbox\" (macOS "
+                "only).\n"
+                "Default is \"auto\".",
+    },
+    {
+        .longopt_id = OPT_IGNORE_VIDEO_ENCODER_CONSTRAINTS,
+        .longopt = "ignore-video-encoder-constraints",
+        .text = "Do not consider video encoder capabilities.\n"
+                "This is useful if the reported capabilities are incorrect.\n"
+                "It may help to force a value for --min-size-alignment.",
+    },
+    {
         .shortopt = 'K',
         .text = "Same as --keyboard=uhid, or --keyboard=aoa if --otg is set.",
     },
@@ -661,6 +684,11 @@ static const struct sc_option options[] = {
         .longopt_id = OPT_NO_POWER_ON,
         .longopt = "no-power-on",
         .text = "Do not power on the device on start.",
+    },
+    {
+        .longopt_id = OPT_NO_TERMINAL_TITLE,
+        .longopt = "no-terminal-title",
+        .text = "Disable terminal title updates.",
     },
     {
         .longopt_id = OPT_NO_VD_DESTROY_CONTENT,
@@ -978,6 +1006,13 @@ static const struct sc_option options[] = {
                 "This option is only available on Linux.",
     },
     {
+        .longopt_id = OPT_VD_NAME,
+        .longopt = "vd-name",
+        .argdesc = "name",
+        .text = "Set the name of the virtual display created by scrcpy.\n"
+                "Default is \"scrcpy\".",
+    },
+    {
         .longopt_id = OPT_VIDEO_BUFFER,
         .longopt = "video-buffer",
         .argdesc = "ms",
@@ -990,7 +1025,7 @@ static const struct sc_option options[] = {
         .longopt_id = OPT_VIDEO_CODEC,
         .longopt = "video-codec",
         .argdesc = "name",
-        .text = "Select a video codec (h264, h265 or av1).\n"
+        .text = "Select a video codec (h264, h265, av1, vp8 or vp9).\n"
                 "Default is h264.",
     },
     {
@@ -1904,7 +1939,7 @@ parse_shortcut_mods_item(const char *item, size_t len) {
     }
 #undef STREQ
 
-    bool has_plus = strchr(item, '+');
+    bool has_plus = memchr(item, '+', len);
     if (has_plus) {
         LOGE("Shortcut mod combination with '+' is not supported anymore: "
              "'%.*s' (see #4741)", (int) len, item);
@@ -1925,8 +1960,7 @@ parse_shortcut_mods(const char *s, uint8_t *shortcut_mods) {
     // A list of shortcut modifiers, for example "lctrl,rctrl,rsuper"
 
     for (;;) {
-        char *comma = strchr(s, ',');
-        assert(!comma || comma > s);
+        const char *comma = strchr(s, ',');
         size_t limit = comma ? (size_t) (comma - s) : strlen(s);
 
         enum sc_shortcut_mod mod = parse_shortcut_mods_item(s, limit);
@@ -2222,7 +2256,15 @@ parse_video_codec(const char *optarg, enum sc_codec *codec) {
         *codec = SC_CODEC_AV1;
         return true;
     }
-    LOGE("Unsupported video codec: %s (expected h264, h265 or av1)", optarg);
+    if (!strcmp(optarg, "vp8")) {
+        *codec = SC_CODEC_VP8;
+        return true;
+    }
+    if (!strcmp(optarg, "vp9")) {
+        *codec = SC_CODEC_VP9;
+        return true;
+    }
+    LOGE("Unsupported video codec: %s (expected h264, h265, av1, vp8 or vp9)", optarg);
     return false;
 }
 
@@ -2454,7 +2496,7 @@ parse_gamepad(const char *optarg, enum sc_gamepad_input_mode *mode) {
 #endif
     }
 
-    LOGE("Unsupported gamepad: %s (expected disabled or aoa)", optarg);
+    LOGE("Unsupported gamepad: %s (expected disabled, uhid or aoa)", optarg);
     return false;
 }
 
@@ -2668,6 +2710,53 @@ parse_render_fit(const char *optarg, enum sc_render_fit *mode) {
 
     LOGE("Unsupported render-fit: %s (expected letterbox, stretched or "
          "unscaled)", optarg);
+    return false;
+}
+
+static bool
+parse_hwdec_mode(const char *optarg, enum sc_hwdec_mode *mode) {
+    if (!strcmp(optarg, "auto")) {
+        *mode = SC_HWDEC_MODE_AUTO;
+        return true;
+    }
+
+    if (!strcmp(optarg, "disabled")) {
+        *mode = SC_HWDEC_MODE_DISABLED;
+        return true;
+    }
+
+    if (!strcmp(optarg, "vaapi")) {
+#ifdef HAVE_VAAPI
+        *mode = SC_HWDEC_MODE_VAAPI;
+        return true;
+#else
+        LOGE("VA-API support is disabled on this platform.");
+        return false;
+#endif
+    }
+
+    if (!strcmp(optarg, "d3d11va")) {
+#ifdef HAVE_D3D11VA
+        *mode = SC_HWDEC_MODE_D3D11VA;
+        return true;
+#else
+        LOGE("D3D11VA support is disabled on this platform.");
+        return false;
+#endif
+    }
+
+    if (!strcmp(optarg, "videotoolbox")) {
+#ifdef HAVE_VIDEOTOOLBOX
+        *mode = SC_HWDEC_MODE_VIDEOTOOLBOX;
+        return true;
+#else
+        LOGE("VideoToolbox support is disabled on this platform.");
+        return false;
+#endif
+    }
+
+    LOGE("Unsupported hwdec mode: %s (expected auto, disabled, vaapi, d3d11va "
+         "or videotoolbox)", optarg);
     return false;
 }
 
@@ -3097,6 +3186,13 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
             case OPT_NO_VD_SYSTEM_DECORATIONS:
                 opts->vd_system_decorations = false;
                 break;
+            case OPT_VD_NAME:
+                if (!*optarg) {
+                    LOGE("Virtual display name must not be empty");
+                    return false;
+                }
+                opts->vd_name = optarg;
+                break;
             case OPT_DISPLAY_IME_POLICY:
                 if (!parse_display_ime_policy(optarg,
                                               &opts->display_ime_policy)) {
@@ -3128,6 +3224,17 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
             case 'x':
                 opts->flex_display = true;
                 break;
+            case OPT_IGNORE_VIDEO_ENCODER_CONSTRAINTS:
+                opts->ignore_video_encoder_constraints = true;
+                break;
+            case OPT_NO_TERMINAL_TITLE:
+                opts->update_terminal_title = false;
+                break;
+            case OPT_HWDEC:
+                if (!parse_hwdec_mode(optarg, &opts->hwdec_mode)) {
+                    return false;
+                }
+                break;
             default:
                 // getopt prints the error message on stderr
                 return false;
@@ -3139,6 +3246,13 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
         LOGE("Unexpected additional argument: %s", argv[index]);
         return false;
     }
+
+    return true;
+}
+
+static bool
+validate_args(struct scrcpy_cli_args *args) {
+    struct scrcpy_options *opts = &args->opts;
 
     if (!validate_shortcut_keys(&opts->shortcut_keys)) {
         return false;
@@ -3217,6 +3331,23 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
             opts->audio_buffer = SC_TICK_FROM_MS(120);
         } else {
             opts->audio_buffer = SC_TICK_FROM_MS(50);
+        }
+    }
+
+    if (opts->hwdec_mode != SC_HWDEC_MODE_DISABLED) {
+        if (!opts->video_playback) {
+            if (opts->hwdec_mode != SC_HWDEC_MODE_AUTO) {
+                LOGE("Hardware decoding requires video playback");
+                return false;
+            }
+            opts->hwdec_mode = SC_HWDEC_MODE_DISABLED;
+        } else if (v4l2) {
+            if (opts->hwdec_mode != SC_HWDEC_MODE_AUTO) {
+                LOGE("Hardware decoding is not compatible with V4L2");
+                return false;
+            }
+            LOGI("V4L2 sink enabled, hardware decoding disabled");
+            opts->hwdec_mode = SC_HWDEC_MODE_DISABLED;
         }
     }
 
@@ -3383,7 +3514,7 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
 
     if (opts->mouse_input_mode != SC_MOUSE_INPUT_MODE_SDK
             && !opts->mouse_hover) {
-        LOGE("--no-mouse-over is specific to --mouse=sdk");
+        LOGE("--no-mouse-hover is specific to --mouse=sdk");
         return false;
     }
 
@@ -3402,6 +3533,11 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
         if (opts->display_ime_policy != SC_DISPLAY_IME_POLICY_UNDEFINED) {
             LOGE("--display-ime-policy is only available with "
                  "--video-source=display");
+            return false;
+        }
+
+        if (opts->vd_name) {
+            LOGE("--vd-name is only available with --video-source=display");
             return false;
         }
 
@@ -3438,7 +3574,9 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
             || opts->camera_facing != SC_CAMERA_FACING_ANY
             || opts->camera_fps
             || opts->camera_high_speed
-            || opts->camera_size) {
+            || opts->camera_size
+            || opts->camera_torch
+            || opts->camera_zoom) {
         LOGE("Camera options are only available with --video-source=camera");
         return false;
     }
@@ -3578,6 +3716,12 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
              opts->record_format == SC_RECORD_FORMAT_M4A)
                 && opts->audio_codec == SC_CODEC_RAW) {
             LOGE("Recording to MP4 container does not support RAW audio");
+            return false;
+        }
+
+        if (opts->record_format == SC_RECORD_FORMAT_MP4
+                && opts->video_codec == SC_CODEC_VP8) {
+            LOGE("Recording to MP4 container does not support VP8 video");
             return false;
         }
     }
@@ -3739,7 +3883,7 @@ scrcpy_launched_by_double_click(void) {
 #endif
 
 bool
-scrcpy_parse_args(struct scrcpy_cli_args *args, int argc, char *argv[]) {
+scrcpy_init_from_argv(struct scrcpy_cli_args *args, int argc, char *argv[]) {
     struct sc_getopt_adapter adapter;
     if (!sc_getopt_adapter_init(&adapter)) {
         LOGW("Could not create getopt adapter");
@@ -3768,5 +3912,13 @@ scrcpy_parse_args(struct scrcpy_cli_args *args, int argc, char *argv[]) {
 
     assert(args->pause_on_exit != SC_PAUSE_ON_EXIT_UNDEFINED);
 
-    return ret;
+    if (!ret) {
+        return false;
+    }
+
+    // Apply the log level before the options post-processing, which may log
+    // messages
+    sc_set_log_level(args->opts.log_level);
+
+    return validate_args(args);
 }

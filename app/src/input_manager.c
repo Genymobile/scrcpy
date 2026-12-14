@@ -325,8 +325,8 @@ sc_input_manager_process_text_input(struct sc_input_manager *im,
         return;
     }
 
-    if (sc_shortcut_mods_is_shortcut_mod(im->sdl_shortcut_mods,
-                                         SDL_GetModState())) {
+    uint16_t mod = sc_sdl_mod_normalize(SDL_GetModState());
+    if (sc_shortcut_mods_is_shortcut_mod(im->sdl_shortcut_mods, mod)) {
         // A shortcut must never generate text events
         return;
     }
@@ -387,10 +387,10 @@ sc_input_manager_process_key(struct sc_input_manager *im,
     bool disconnected = im->disconnected;
 
     int32_t sdl_keycode = (int32_t) event->key;
-    uint16_t mod = event->mod;
+    uint16_t mod = sc_sdl_mod_normalize(event->mod);
     bool down = event->type == SDL_EVENT_KEY_DOWN;
-    bool ctrl = event->mod & SDL_KMOD_CTRL;
-    bool shift = event->mod & SDL_KMOD_SHIFT;
+    bool ctrl = mod & SDL_KMOD_CTRL;
+    bool shift = mod & SDL_KMOD_SHIFT;
     bool repeat = event->repeat;
 
     // Either the modifier includes a shortcut modifier, or the key
@@ -415,8 +415,8 @@ sc_input_manager_process_key(struct sc_input_manager *im,
     switch (sdl_keycode) {
         case SDLK_F11:
             if (video && !repeat && down) {
-                bool alt = event->mod & SDL_KMOD_ALT;
-                bool super = event->mod & SDL_KMOD_GUI;
+                bool alt = mod & SDL_KMOD_ALT;
+                bool super = mod & SDL_KMOD_GUI;
                 if (!ctrl && !shift && !alt && !super) {
                     sc_screen_toggle_fullscreen(im->screen);
                 }
@@ -599,6 +599,13 @@ sc_input_manager_process_key(struct sc_input_manager *im,
             return;
         }
 
+        if (sdl_keycode == SDLK_Q) {
+            if (down) {
+                sc_push_event(SDL_EVENT_QUIT);
+            }
+            return;
+        }
+
         // If the key itself is a shortcut modifier (e.g., the Win key when
         // Super is a shortcut modifier), do not forward it to the device,
         // since it is consumed as a modifier for scrcpy shortcuts.
@@ -644,9 +651,7 @@ sc_input_manager_process_key(struct sc_input_manager *im,
     }
 
     enum sc_keycode keycode = sc_keycode_from_sdl(sdl_keycode);
-    if (keycode == SC_KEYCODE_UNKNOWN) {
-        return;
-    }
+    // Accept SC_KEYCODE_UNKNOWN, as long as the physical scancode is known
 
     enum sc_scancode scancode = sc_scancode_from_sdl(event->scancode);
     if (scancode == SC_SCANCODE_UNKNOWN) {
@@ -658,7 +663,7 @@ sc_input_manager_process_key(struct sc_input_manager *im,
         .keycode = keycode,
         .scancode = scancode,
         .repeat = event->repeat,
-        .mods_state = sc_mods_state_from_sdl(event->mod),
+        .mods_state = sc_mods_state_from_sdl(mod),
     };
 
     assert(im->kp->ops->process_key);
@@ -666,8 +671,8 @@ sc_input_manager_process_key(struct sc_input_manager *im,
 }
 
 static struct sc_position
-sc_input_manager_get_position(struct sc_input_manager *im, int32_t x,
-                                                           int32_t y) {
+sc_input_manager_get_position(struct sc_input_manager *im, float x,
+                                                           float y) {
     if (im->mp->relative_mode) {
         // No absolute position
         return (struct sc_position) {
@@ -853,12 +858,9 @@ sc_input_manager_process_mouse_button(struct sc_input_manager *im,
     bool mouse_relative_mode = im->mp && im->mp->relative_mode;
     if (video && !mouse_relative_mode && event->button == SDL_BUTTON_LEFT
             && event->clicks == 2) {
-        int32_t x = event->x;
-        int32_t y = event->y;
-        SDL_FRect *r = &im->screen->rect;
-        bool outside = x < r->x || x >= r->x + r->w
-                    || y < r->y || y >= r->y + r->h;
-        if (outside) {
+        bool inside =
+            sc_screen_content_contains(im->screen, event->x, event->y);
+        if (!inside) {
             if (down) {
                 sc_screen_resize_to_fit(im->screen);
             }
@@ -948,7 +950,7 @@ sc_input_manager_process_mouse_button(struct sc_input_manager *im,
 static void
 sc_input_manager_process_mouse_wheel(struct sc_input_manager *im,
                                      const SDL_MouseWheelEvent *event) {
-    if (im->camera || !im->kp || im->screen->paused || im->disconnected) {
+    if (im->camera || !im->mp || im->screen->paused || im->disconnected) {
         return;
     }
 
@@ -985,13 +987,13 @@ sc_input_manager_process_gamepad_device(struct sc_input_manager *im,
     if (event->type == SDL_EVENT_GAMEPAD_ADDED) {
         SDL_Gamepad *sdl_gamepad = SDL_OpenGamepad(event->which);
         if (!sdl_gamepad) {
-            LOGW("Could not open gamepad");
+            LOGW("Could not open gamepad: %s", SDL_GetError());
             return;
         }
 
         SDL_Joystick *joystick = SDL_GetGamepadJoystick(sdl_gamepad);
         if (!joystick) {
-            LOGW("Could not get gamepad joystick");
+            LOGW("Could not get gamepad joystick: %s", SDL_GetError());
             SDL_CloseGamepad(sdl_gamepad);
             return;
         }

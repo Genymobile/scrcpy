@@ -2,9 +2,9 @@
 set -ex
 . $(dirname ${BASH_SOURCE[0]})/_init "$@"
 
-VERSION=37.0.0
+VERSION=37.0.4
 URL="https://dl.google.com/android/repository/platform-tools_r$VERSION-darwin.zip"
-SHA256SUM=094a1395683c509fd4d48667da0d8b5ef4d42b2abfcd29f2e8149e2f989357c7
+SHA256SUM=afc79bd65189cd57bbd55ee86cecbf5ceac7df986eb44c089fe20b2797112045
 
 PROJECT_DIR="platform-tools-$VERSION-darwin"
 FILENAME="$PROJECT_DIR.zip"

@@ -38,6 +38,7 @@ public class AffineOpenGLFilter implements OpenGLFilter {
                 + "    gl_Position = vertex_pos;\n"
                 + "    tex_coords = (tex_matrix * user_matrix * tex_coords_in).xy;\n"
                 + "}";
+        // @formatter:on
 
         // @formatter:off
         String fragmentShaderCode = "#version 100\n"
@@ -53,6 +54,7 @@ public class AffineOpenGLFilter implements OpenGLFilter {
                 + "        gl_FragColor = vec4(0.0);\n"
                 + "    }\n"
                 + "}";
+        // @formatter:on
 
         program = GLUtils.createProgram(vertexShaderCode, fragmentShaderCode);
         if (program == 0) {

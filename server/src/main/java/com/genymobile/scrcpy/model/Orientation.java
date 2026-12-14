@@ -11,6 +11,7 @@ public enum Orientation {
     Flip90("flip90"),
     Flip180("flip180"),
     Flip270("flip270");
+    // @formatter:on
 
     public enum Lock {
         Unlocked, LockedInitial, LockedValue,

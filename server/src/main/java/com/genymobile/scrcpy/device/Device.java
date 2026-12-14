@@ -213,6 +213,10 @@ public final class Device {
 
         // restore auto-rotate if necessary
         if (accelerometerRotation) {
+            if (displayId == 0) {
+                // HACK: rotation on the main display often fail on recent Android versions if thawRotation() is called immediately
+                SystemClock.sleep(10);
+            }
             wm.thawRotation(displayId);
         }
     }
@@ -318,5 +322,9 @@ public final class Device {
             am.forceStopPackage(packageName);
         }
         am.startActivity(launchIntent, options);
+    }
+
+    public static void sendBroadcast(Intent intent) {
+        ServiceManager.getActivityManager().sendBroadcast(intent);
     }
 }

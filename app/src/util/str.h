@@ -35,8 +35,8 @@ sc_str_join(char *dst, const char *const tokens[], char sep, size_t n);
 /**
  * Concat two strings
  *
- * Return a new allocated string, contanining the concatenation of the two
- * input strings.
+ * Return a new allocated string, containing the concatenation of the two input
+ * strings.
  */
 char *
 sc_str_concat(const char *start, const char *end);

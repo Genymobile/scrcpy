@@ -6,11 +6,11 @@
 
 Download a static build of the [latest release]:
 
- - [`scrcpy-linux-x86_64-v4.0.tar.gz`][direct-linux-x86_64] (x86_64)  
-   <sub>SHA-256: `7daf05af5d575862e62b068cf6852d6068faf7ef3178f3735e3953e778fbf0ab`</sub>
+ - [`scrcpy-linux-x86_64-v5.1.tar.gz`][direct-linux-x86_64] (x86_64)  
+   <sub>SHA-256: `2baf9aa7ce484f23fea9acde48dc9d339a271c04ba36df301a6741ffa96e769e`</sub>
 
 [latest release]: https://github.com/Genymobile/scrcpy/releases/latest
-[direct-linux-x86_64]: https://github.com/Genymobile/scrcpy/releases/download/v4.0/scrcpy-linux-x86_64-v4.0.tar.gz
+[direct-linux-x86_64]: https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-linux-x86_64-v5.1.tar.gz
 
 and extract it.
 
@@ -37,10 +37,10 @@ First, you need to install the required packages:
 
 ```bash
 # for Debian/Ubuntu
-sudo apt install ffmpeg libsdl3-0 libusb-1.0-0 adb wget \
+sudo apt install ffmpeg libsdl3-0 libusb-1.0-0 adb wget va-driver-all \
                  gcc git pkg-config meson ninja-build libsdl3-dev \
                  libavcodec-dev libavdevice-dev libavformat-dev libavutil-dev \
-                 libswresample-dev libusb-1.0-0-dev libv4l-dev
+                 libswresample-dev libusb-1.0-0-dev libv4l-dev libdrm-dev
 ```
 
 Then clone the repo and execute the installation script

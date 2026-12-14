@@ -27,12 +27,9 @@ public final class Threads {
             }
         });
 
-        try {
-            sem.acquire();
-        } catch (InterruptedException e) {
-            // Behave as if this method call was synchronous
-            Thread.currentThread().interrupt();
-        }
+        // Behave as if this method call was synchronous: wait even if interrupted
+        // (the interrupt status is preserved)
+        sem.acquireUninterruptibly();
 
         if (throwableRef[0] != null) {
             throw throwableRef[0];

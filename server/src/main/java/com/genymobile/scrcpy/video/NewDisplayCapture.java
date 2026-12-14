@@ -41,6 +41,7 @@ public class NewDisplayCapture extends SurfaceCapture {
     private static final int VIRTUAL_DISPLAY_FLAG_TOUCH_FEEDBACK_DISABLED = 1 << 13;
     private static final int VIRTUAL_DISPLAY_FLAG_OWN_FOCUS = 1 << 14;
     private static final int VIRTUAL_DISPLAY_FLAG_DEVICE_DISPLAY_GROUP = 1 << 15;
+    private static final int VIRTUAL_DISPLAY_FLAG_ALLOWS_CONTENT_MODE_SWITCH = 1 << 17;
 
     private final VirtualDisplayListener vdListener;
     private final NewDisplay newDisplay;
@@ -60,6 +61,7 @@ public class NewDisplayCapture extends SurfaceCapture {
     private final float angle;
     private final boolean vdDestroyContent;
     private final boolean vdSystemDecorations;
+    private final String vdName;
     private final boolean flexDisplay;
 
     private VideoConstraints videoConstraints;
@@ -69,8 +71,8 @@ public class NewDisplayCapture extends SurfaceCapture {
     private Size displaySize; // the logical size of the display (including rotation)
     private Size physicalSize; // the physical size of the display (without rotation)
 
-    private DisplayPropertiesTracker tracker;
-    private DisplayResizeDebouncer debouncer;
+    private final DisplayPropertiesTracker tracker;
+    private final DisplayResizeDebouncer debouncer;
 
     private int dpi;
 
@@ -87,7 +89,16 @@ public class NewDisplayCapture extends SurfaceCapture {
         this.angle = options.getAngle();
         this.vdDestroyContent = options.getVDDestroyContent();
         this.vdSystemDecorations = options.getVDSystemDecorations();
+        this.vdName = options.getVDName();
         this.flexDisplay = options.getFlexDisplay();
+
+        if (flexDisplay) {
+            tracker = new DisplayPropertiesTracker();
+            debouncer = new DisplayResizeDebouncer(this::triggerResize);
+        } else {
+            tracker = null;
+            debouncer = null;
+        }
     }
 
     @Override
@@ -101,8 +112,6 @@ public class NewDisplayCapture extends SurfaceCapture {
                 throw new IllegalArgumentException("Flex display does not support cropping");
             }
 
-            tracker = new DisplayPropertiesTracker();
-            debouncer = new DisplayResizeDebouncer(this::triggerResize);
             debouncer.start();
 
             // Hardcode default values if not defined
@@ -210,16 +219,25 @@ public class NewDisplayCapture extends SurfaceCapture {
 
     public void startNew(Surface surface) {
         try {
+            // On Android 17, make the display eligible for desktop mode, otherwise some launchers fail to start apps.
+            // The system then manages the system decorations by itself, so this replaces VIRTUAL_DISPLAY_FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS
+            // (VIRTUAL_DISPLAY_FLAG_ALLOWS_CONTENT_MODE_SWITCH is ignored if SHOULD_SHOW_SYSTEM_DECORATIONS or OWN_CONTENT_ONLY is set).
+            boolean contentModeSwitch = Build.VERSION.SDK_INT >= AndroidVersions.API_37_ANDROID_17 && vdSystemDecorations;
+
             int flags = VIRTUAL_DISPLAY_FLAG_PUBLIC
                     | VIRTUAL_DISPLAY_FLAG_PRESENTATION
-                    | VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
                     | VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH
                     | VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT;
+            if (contentModeSwitch) {
+                flags |= VIRTUAL_DISPLAY_FLAG_ALLOWS_CONTENT_MODE_SWITCH;
+            } else {
+                flags |= VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY;
+                if (vdSystemDecorations) {
+                    flags |= VIRTUAL_DISPLAY_FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS;
+                }
+            }
             if (vdDestroyContent) {
                 flags |= VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL;
-            }
-            if (vdSystemDecorations) {
-                flags |= VIRTUAL_DISPLAY_FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS;
             }
             if (Build.VERSION.SDK_INT >= AndroidVersions.API_33_ANDROID_13) {
                 flags |= VIRTUAL_DISPLAY_FLAG_TRUSTED
@@ -232,7 +250,7 @@ public class NewDisplayCapture extends SurfaceCapture {
                 }
             }
             VirtualDisplay vd = ServiceManager.getDisplayManager()
-                    .createNewVirtualDisplay("scrcpy", displaySize.getWidth(), displaySize.getHeight(), dpi, surface, flags);
+                    .createNewVirtualDisplay(vdName, displaySize.getWidth(), displaySize.getHeight(), dpi, surface, flags);
             setCurrentVirtualDisplay(vd); // used for client resize
             int virtualDisplayId = vd.getDisplay().getDisplayId();
             Ln.i("New display: " + displaySize.getWidth() + "x" + displaySize.getHeight() + "/" + dpi + " (id=" + virtualDisplayId + ")");
@@ -332,6 +350,12 @@ public class NewDisplayCapture extends SurfaceCapture {
         }
 
         VideoConstraints constraints = getVideoConstraints(); // synchronized
+        if (constraints == null) {
+            // init() has not been called yet, there is no display to resize
+            Ln.w(getClass().getSimpleName() + ": resize request (" + width + "x" + height + ") before initialization ignored");
+            return;
+        }
+
         Size newSize = new Size(width, height).constrain(constraints, false);
         if (Ln.isEnabled(Ln.Level.VERBOSE)) {
             Ln.v(getClass().getSimpleName() + ": requestResize(" + width + ", " + height + ")");
@@ -355,9 +379,11 @@ public class NewDisplayCapture extends SurfaceCapture {
 
     private synchronized void triggerResize(Size size) {
         if (virtualDisplay != null) {
-            size = size.constrain(videoConstraints); // in case the constraints have changed
+            size = size.constrain(videoConstraints, false); // in case the constraints have changed
             int displayId = virtualDisplay.getDisplay().getDisplayId();
             DisplayInfo displayInfo = ServiceManager.getDisplayManager().getDisplayInfo(displayId);
+            @SuppressWarnings("checkstyle:HiddenField") // hides this.dpi on purpose
+            int dpi = displayInfo.getDpi();
             int displayRotation = displayInfo.getRotation();
             if (captureOrientation.isSwap()) {
                 size = size.rotate();

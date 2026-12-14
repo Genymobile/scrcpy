@@ -34,6 +34,8 @@ _scrcpy() {
         -G
         --gamepad=
         -h --help
+        --hwdec=
+        --ignore-video-encoder-constraints
         -K
         --keep-active
         --keyboard=
@@ -63,6 +65,7 @@ _scrcpy() {
         --no-mipmaps
         --no-mouse-hover
         --no-power-on
+        --no-terminal-title
         --no-vd-destroy-content
         --no-vd-system-decorations
         --no-video
@@ -101,6 +104,7 @@ _scrcpy() {
         --v4l2-sink=
         -v --version
         -V --verbosity=
+        --vd-name=
         --video-buffer=
         --video-codec=
         --video-codec-options=
@@ -119,7 +123,7 @@ _scrcpy() {
 
     case "$prev" in
         --video-codec)
-            COMPREPLY=($(compgen -W 'h264 h265 av1' -- "$cur"))
+            COMPREPLY=($(compgen -W 'h264 h265 av1 vp8 vp9' -- "$cur"))
             return
             ;;
         --audio-codec)
@@ -205,7 +209,11 @@ _scrcpy() {
             return
             ;;
         --min-size-alignment)
-            COMPREPLY=($(compgen -> '1 2 4 8 16' -- "$cur"))
+            COMPREPLY=($(compgen -W '1 2 4 8 16' -- "$cur"))
+            return
+            ;;
+        --hwdec)
+            COMPREPLY=($(compgen -W 'auto disabled vaapi d3d11va videotoolbox' -- "$cur"))
             return
             ;;
         --audio-bit-rate \
@@ -234,6 +242,7 @@ _scrcpy() {
         |--tunnel-port \
         |--v4l2-buffer \
         |--v4l2-sink \
+        |--vd-name \
         |--video-buffer \
         |--video-codec-options \
         |--video-encoder \

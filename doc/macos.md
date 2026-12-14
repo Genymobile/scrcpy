@@ -6,14 +6,14 @@
 
 Download a static build of the [latest release]:
 
- - [`scrcpy-macos-aarch64-v4.0.tar.gz`][direct-macos-aarch64] (aarch64)  
-   <sub>SHA-256: `f5167fe047fe4a2ae2c2ea8634c7145a4d64d0b6005f24bb45639a965b8c60d4`</sub>
- - [`scrcpy-macos-x86_64-v4.0.tar.gz`][direct-macos-x86_64] (x86_64)  
-   <sub>SHA-256: `b83169f856d7022ed0e4428d98acea18dde2d63f49611b52ea137577ce4efe6b`</sub>
+ - [`scrcpy-macos-aarch64-v5.1.tar.gz`][direct-macos-aarch64] (aarch64)  
+   <sub>SHA-256: `7b7a3323ab4936bcfee60b4312c58406a8367339f528f5d3a0b871798a8eaa26`</sub>
+ - [`scrcpy-macos-x86_64-v5.1.tar.gz`][direct-macos-x86_64] (x86_64)  
+   <sub>SHA-256: `54a6b3184c72d6fb1a0dda7cb1f38cc6c83ea76f1d8d5ff221fe1a6870a2af93`</sub>
 
 [latest release]: https://github.com/Genymobile/scrcpy/releases/latest
-[direct-macos-aarch64]: https://github.com/Genymobile/scrcpy/releases/download/v4.0/scrcpy-macos-aarch64-v4.0.tar.gz
-[direct-macos-x86_64]: https://github.com/Genymobile/scrcpy/releases/download/v4.0/scrcpy-macos-x86_64-v4.0.tar.gz
+[direct-macos-aarch64]: https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-macos-aarch64-v5.1.tar.gz
+[direct-macos-x86_64]: https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-macos-x86_64-v5.1.tar.gz
 
 and extract it.
 

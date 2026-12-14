@@ -24,6 +24,7 @@ const struct scrcpy_options scrcpy_options_default = {
     .audio_codec = SC_CODEC_OPUS,
     .video_source = SC_VIDEO_SOURCE_DISPLAY,
     .audio_source = SC_AUDIO_SOURCE_AUTO,
+    .hwdec_mode = SC_HWDEC_MODE_AUTO,
     .record_format = SC_RECORD_FORMAT_AUTO,
     .keyboard_input_mode = SC_KEYBOARD_INPUT_MODE_AUTO,
     .mouse_input_mode = SC_MOUSE_INPUT_MODE_AUTO,
@@ -138,6 +139,7 @@ const struct scrcpy_options scrcpy_options_default = {
     .mouse_hover = true,
     .audio_dup = false,
     .new_display = NULL,
+    .vd_name = NULL,
     .start_app = NULL,
     .angle = NULL,
     .vd_destroy_content = true,
@@ -145,6 +147,8 @@ const struct scrcpy_options scrcpy_options_default = {
     .camera_torch = false,
     .keep_active = false,
     .flex_display = false,
+    .ignore_video_encoder_constraints = false,
+    .update_terminal_title = true,
 };
 
 enum sc_orientation

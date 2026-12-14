@@ -16,6 +16,7 @@
 #endif
 #include "util/log.h"
 #include "util/net.h"
+#include "util/term.h"
 #include "version.h"
 
 #ifdef _WIN32
@@ -35,6 +36,9 @@ main_scrcpy(int argc, char *argv[]) {
     printf("scrcpy " SCRCPY_VERSION
            " <https://github.com/Genymobile/scrcpy>\n");
 
+    // Configure logs before parsing the arguments, which may log messages
+    sc_log_configure();
+
     struct scrcpy_cli_args args = {
         .opts = scrcpy_options_default,
         .help = false,
@@ -48,12 +52,18 @@ main_scrcpy(int argc, char *argv[]) {
 
     enum scrcpy_exit_code ret;
 
-    if (!scrcpy_parse_args(&args, argc, argv)) {
+    bool term_title_saved = false;
+
+    if (!scrcpy_init_from_argv(&args, argc, argv)) {
         ret = SCRCPY_EXIT_FAILURE;
         goto end;
     }
 
-    sc_set_log_level(args.opts.log_level);
+    if (args.opts.update_terminal_title) {
+        sc_term_save_title();
+        sc_term_set_title("scrcpy");
+        term_title_saved = true;
+    }
 
     if (args.help) {
         scrcpy_print_usage(argv[0]);
@@ -67,10 +77,6 @@ main_scrcpy(int argc, char *argv[]) {
         goto end;
     }
 
-#ifdef SCRCPY_LAVF_REQUIRES_REGISTER_ALL
-    av_register_all();
-#endif
-
 #ifdef HAVE_V4L2
     if (args.opts.v4l2_device) {
         avdevice_register_all();
@@ -81,8 +87,6 @@ main_scrcpy(int argc, char *argv[]) {
         ret = SCRCPY_EXIT_FAILURE;
         goto end;
     }
-
-    sc_log_configure();
 
     if (!sc_main_thread_init()) {
         ret = SCRCPY_EXIT_FAILURE;
@@ -106,6 +110,11 @@ end:
                 ret != SCRCPY_EXIT_SUCCESS)) {
         printf("Press Enter to continue...\n");
         getchar();
+    }
+
+    if (term_title_saved) {
+        sc_term_set_title(""); // fallback if restore is ignored
+        sc_term_restore_title();
     }
 
     return ret;

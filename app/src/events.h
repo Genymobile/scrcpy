@@ -15,6 +15,7 @@ enum {
     SC_EVENT_SERVER_CONNECTION_FAILED,
     SC_EVENT_SERVER_CONNECTED,
     SC_EVENT_DEMUXER_ERROR,
+    SC_EVENT_DECODER_ERROR,
     SC_EVENT_RECORDER_ERROR,
     SC_EVENT_TIME_LIMIT_REACHED,
     SC_EVENT_CONTROLLER_ERROR,
@@ -28,6 +29,8 @@ sc_push_event_impl(uint32_t type, void *ptr, const char *name);
 
 #define sc_push_event(TYPE) sc_push_event_impl(TYPE, NULL, # TYPE)
 #define sc_push_event_with_data(TYPE, PTR) sc_push_event_impl(TYPE, PTR, # TYPE)
+
+bool sc_dequeue_event(uint32_t type, SDL_Event *event);
 
 typedef SDL_MainThreadCallback sc_runnable_fn;
 
@@ -43,5 +46,10 @@ sc_run_on_main_thread(sc_runnable_fn run, void *userdata, bool wait_complete);
 // Reject new runnables after this call
 void
 sc_main_thread_stop(void);
+
+#ifdef _WIN32
+void
+sc_set_windows_ctrl_c_handler(void);
+#endif
 
 #endif

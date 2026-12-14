@@ -14,6 +14,7 @@ sc_timeout_init(struct sc_timeout *timeout) {
 
     ok = sc_cond_init(&timeout->cond);
     if (!ok) {
+        sc_mutex_destroy(&timeout->mutex);
         return false;
     }
 
@@ -33,9 +34,12 @@ run_timeout(void *data) {
         timed_out = !sc_cond_timedwait(&timeout->cond, &timeout->mutex,
                     deadline);
     }
+    bool stopped = timeout->stopped;
     sc_mutex_unlock(&timeout->mutex);
 
-    timeout->cbs->on_timeout(timeout, timeout->cbs_userdata);
+    if (!stopped) {
+        timeout->cbs->on_timeout(timeout, timeout->cbs_userdata);
+    }
 
     return 0;
 }
@@ -43,18 +47,18 @@ run_timeout(void *data) {
 bool
 sc_timeout_start(struct sc_timeout *timeout, sc_tick deadline,
                  const struct sc_timeout_callbacks *cbs, void *cbs_userdata) {
+    assert(cbs && cbs->on_timeout);
+
+    timeout->deadline = deadline;
+    timeout->cbs = cbs;
+    timeout->cbs_userdata = cbs_userdata;
+
     bool ok = sc_thread_create(&timeout->thread, run_timeout, "scrcpy-timeout",
                                timeout);
     if (!ok) {
         LOGE("Timeout: could not start thread");
         return false;
     }
-
-    timeout->deadline = deadline;
-
-    assert(cbs && cbs->on_timeout);
-    timeout->cbs = cbs;
-    timeout->cbs_userdata = cbs_userdata;
 
     return true;
 }
