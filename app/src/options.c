@@ -96,6 +96,7 @@ const struct scrcpy_options scrcpy_options_default = {
     .forward_key_repeat = true,
     .legacy_paste = false,
     .power_off_on_close = false,
+    .accessibility_text = false,
     .clipboard_autosync = true,
     .downsize_on_error = true,
     .tcpip = false,
