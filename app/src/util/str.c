@@ -263,7 +263,9 @@ sc_str_wrap_lines(const char *input, unsigned columns, unsigned indent) {
             // The pending space counts
             ++new_col;
         }
-        bool wrap = new_col > columns;
+        // Do not wrap before the first word of a line: a word longer than the
+        // available width would be preceded by an empty line
+        bool wrap = new_col > columns && col > indent;
 
         char sep = input[sep_idx];
         if (sep == ' ')
