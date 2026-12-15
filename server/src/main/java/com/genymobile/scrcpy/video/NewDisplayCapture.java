@@ -1,6 +1,7 @@
 package com.genymobile.scrcpy.video;
 
 import com.genymobile.scrcpy.AndroidVersions;
+import com.genymobile.scrcpy.FreeformSupport;
 import com.genymobile.scrcpy.Options;
 import com.genymobile.scrcpy.control.PositionMapper;
 import com.genymobile.scrcpy.display.DisplayInfo;
@@ -8,6 +9,7 @@ import com.genymobile.scrcpy.display.DisplayMonitor;
 import com.genymobile.scrcpy.display.DisplayProperties;
 import com.genymobile.scrcpy.display.DisplayPropertiesTracker;
 import com.genymobile.scrcpy.display.DisplayResizeDebouncer;
+import com.genymobile.scrcpy.model.ConfigurationException;
 import com.genymobile.scrcpy.model.NewDisplay;
 import com.genymobile.scrcpy.model.Orientation;
 import com.genymobile.scrcpy.model.Size;
@@ -61,6 +63,7 @@ public class NewDisplayCapture extends SurfaceCapture {
     private final float angle;
     private final boolean vdDestroyContent;
     private final boolean vdSystemDecorations;
+    private final boolean vdEnableFreeform;
     private final String vdName;
     private final boolean flexDisplay;
 
@@ -89,6 +92,7 @@ public class NewDisplayCapture extends SurfaceCapture {
         this.angle = options.getAngle();
         this.vdDestroyContent = options.getVDDestroyContent();
         this.vdSystemDecorations = options.getVDSystemDecorations();
+        this.vdEnableFreeform = options.getVDEnableFreeform();
         this.vdName = options.getVDName();
         this.flexDisplay = options.getFlexDisplay();
 
@@ -217,7 +221,7 @@ public class NewDisplayCapture extends SurfaceCapture {
         displayTransform = AffineMatrix.multiplyAll(displayRotationMatrix, eventTransform);
     }
 
-    public void startNew(Surface surface) {
+    private void startNew(Surface surface) throws ConfigurationException {
         try {
             // On Android 17, make the display eligible for desktop mode, otherwise some launchers fail to start apps.
             // The system then manages the system decorations by itself, so this replaces VIRTUAL_DISPLAY_FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS
@@ -255,6 +259,10 @@ public class NewDisplayCapture extends SurfaceCapture {
             int virtualDisplayId = vd.getDisplay().getDisplayId();
             Ln.i("New display: " + displaySize.getWidth() + "x" + displaySize.getHeight() + "/" + dpi + " (id=" + virtualDisplayId + ")");
 
+            if (vdEnableFreeform) {
+                FreeformSupport.awaitDesktopEligibility(virtualDisplayId);
+            }
+
             if (displayImePolicy != -1) {
                 ServiceManager.getWindowManager().setDisplayImePolicy(virtualDisplayId, displayImePolicy);
             }
@@ -275,6 +283,10 @@ public class NewDisplayCapture extends SurfaceCapture {
                 }
                 getCaptureControl().reset(reason);
             });
+        } catch (ConfigurationException e) {
+            // An expected eligibility failure is fatal for this session, not a codec retry.
+            Ln.e(e.getMessage(), e.getCause());
+            throw e;
         } catch (Exception e) {
             Ln.e("Could not create display", e);
             throw new AssertionError("Could not create display");
@@ -282,7 +294,7 @@ public class NewDisplayCapture extends SurfaceCapture {
     }
 
     @Override
-    public void start(Surface surface) throws IOException {
+    public void start(Surface surface) throws ConfigurationException, IOException {
         if (displayTransform != null) {
             assert glRunner == null;
             OpenGLFilter glFilter = new AffineOpenGLFilter(displayTransform);
