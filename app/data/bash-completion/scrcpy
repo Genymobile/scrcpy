@@ -72,6 +72,7 @@ _scrcpy() {
         --no-video-playback
         --no-window
         --no-window-aspect-ratio-lock
+        --no-window-resize
         --orientation=
         --otg
         -p --port=

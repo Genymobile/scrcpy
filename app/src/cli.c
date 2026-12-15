@@ -106,6 +106,7 @@ enum {
     OPT_CAMERA_ZOOM,
     OPT_MIN_SIZE_ALIGNMENT,
     OPT_NO_WINDOW_ASPECT_RATIO_LOCK,
+    OPT_NO_WINDOW_RESIZE,
     OPT_KEEP_ACTIVE,
     OPT_BACKGROUND_COLOR,
     OPT_RENDER_FIT,
@@ -720,6 +721,12 @@ static const struct sc_option options[] = {
         .longopt_id = OPT_NO_WINDOW_ASPECT_RATIO_LOCK,
         .longopt = "no-window-aspect-ratio-lock",
         .text = "Disable window aspect ratio lock.",
+    },
+    {
+        .longopt_id = OPT_NO_WINDOW_RESIZE,
+        .longopt = "no-window-resize",
+        .text = "Disable manual window resizing. Incompatible with "
+                "--flex-display.",
     },
     {
         .longopt_id = OPT_ORIENTATION,
@@ -2998,6 +3005,9 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
             case OPT_NO_WINDOW_ASPECT_RATIO_LOCK:
                 opts->window_aspect_ratio_lock = false;
                 break;
+            case OPT_NO_WINDOW_RESIZE:
+                opts->window_resizable = false;
+                break;
             case OPT_KEEP_ACTIVE:
                 opts->keep_active = true;
                 break;
@@ -3387,6 +3397,12 @@ validate_args(struct scrcpy_cli_args *args) {
 
         if (opts->crop) {
             LOGE("--crop is not compatible with -x/--flex-display");
+            return false;
+        }
+
+        if (!opts->window_resizable) {
+            LOGE("--no-window-resize is not compatible with "
+                 "-x/--flex-display");
             return false;
         }
 
