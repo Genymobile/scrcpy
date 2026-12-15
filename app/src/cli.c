@@ -3327,6 +3327,11 @@ validate_args(struct scrcpy_cli_args *args) {
     }
 
     if (opts->video_source == SC_VIDEO_SOURCE_CAMERA) {
+        if (!opts->video) {
+            LOGE("--video-source=camera not supported if video is disabled");
+            return false;
+        }
+
         if (opts->display_id) {
             LOGE("--display-id is only available with --video-source=display");
             return false;
