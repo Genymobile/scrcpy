@@ -143,6 +143,57 @@ jobs:
           name: build-linux-x86_64-intermediate
           path: release/work/build-linux-x86_64/dist-tar/
 
+  # Dynamically linked against the system dependencies of Debian testing
+  # (SDL3, ffmpeg, libusb), built in the Containerfile environment
+  build-linux-debian-testing-x86_64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check architecture
+        run: |
+            arch=$(uname -m)
+            if [[ "$arch" != x86_64 ]]
+            then
+                echo "Unexpected architecture: $arch" >&2
+                exit 1
+            fi
+
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Build container image
+        run: docker build -t scrcpy-debian-testing -f Containerfile .
+
+      - name: Build
+        run: |
+          docker run --rm \
+            -u "$(id -u):$(id -g)" \
+            -v "$PWD:/workspace" \
+            -e VERSION="$VERSION" \
+            scrcpy-debian-testing \
+            release/build_linux_debian.sh x86_64
+
+      - name: Check the binary runs
+        run: |
+          docker run --rm \
+            -u "$(id -u):$(id -g)" \
+            -v "$PWD:/workspace" \
+            scrcpy-debian-testing \
+            ./release/work/build-linux-debian-testing-x86_64/dist/scrcpy --version
+
+      # upload-artifact does not preserve permissions
+      - name: Tar
+        run: |
+            cd release/work/build-linux-debian-testing-x86_64
+            mkdir dist-tar
+            cd dist-tar
+            tar -C .. -cvf dist.tar.gz dist/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-linux-debian-testing-x86_64-intermediate
+          path: release/work/build-linux-debian-testing-x86_64/dist-tar/
+
   build-win32:
     runs-on: ubuntu-latest
     steps:
@@ -405,6 +456,42 @@ jobs:
           name: release-linux-x86_64
           path: release/output/
 
+  package-linux-debian-testing-x86_64:
+    needs:
+      - build-scrcpy-server
+      - build-linux-debian-testing-x86_64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Download scrcpy-server
+        uses: actions/download-artifact@v8
+        with:
+          name: scrcpy-server
+          path: release/work/build-server/server/
+
+      - name: Download build-linux-debian-testing-x86_64
+        uses: actions/download-artifact@v8
+        with:
+          name: build-linux-debian-testing-x86_64-intermediate
+          path: release/work/build-linux-debian-testing-x86_64/dist-tar/
+
+      # upload-artifact does not preserve permissions
+      - name: Detar
+        run: |
+            cd release/work/build-linux-debian-testing-x86_64
+            tar xf dist-tar/dist.tar.gz
+
+      - name: Package
+        run: release/package_client.sh linux-debian-testing-x86_64 tar.gz
+
+      - name: Upload release
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-linux-debian-testing-x86_64
+          path: release/output/
+
   package-win32:
     needs:
       - build-scrcpy-server
@@ -589,6 +676,7 @@ jobs:
     needs:
       - build-scrcpy-server
       - package-linux-x86_64
+      - package-linux-debian-testing-x86_64
       - package-win32
       - package-win64
       - package-winarm64
@@ -609,6 +697,12 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: release-linux-x86_64
+          path: release/output/
+
+      - name: Download release-linux-debian-testing-x86_64
+        uses: actions/download-artifact@v8
+        with:
+          name: release-linux-debian-testing-x86_64
           path: release/output/
 
       - name: Download release-win32
