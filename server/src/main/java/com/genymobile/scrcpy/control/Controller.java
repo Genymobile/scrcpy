@@ -420,6 +420,10 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
                     // fall through
             }
         } else {
+            if (surfaceCapture == null) {
+                // The camera source may be selected even when video is disabled.
+                return true;
+            }
             assert surfaceCapture instanceof CameraCapture;
             CameraCapture cameraCapture = (CameraCapture) surfaceCapture;
             switch (type) {
