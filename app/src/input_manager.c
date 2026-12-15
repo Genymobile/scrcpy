@@ -9,6 +9,7 @@
 #include "android/keycodes.h"
 #include "events.h"
 #include "input_events.h"
+#include "keypad.h"
 #include "screen.h"
 #include "shortcut_mod.h"
 #include "util/log.h"
@@ -44,6 +45,7 @@ sc_input_manager_init(struct sc_input_manager *im,
 
     im->last_keycode = SDLK_UNKNOWN;
     im->last_mod = 0;
+    im->keypad_text = 0;
     im->key_repeat = 0;
 
     im->next_sequence = 1; // 0 is reserved for SC_SEQUENCE_INVALID
@@ -678,6 +680,12 @@ sc_input_manager_process_key(struct sc_input_manager *im,
     }
 
     assert(!im->camera);
+
+    if (sdl_keycode >= SDLK_KP_1 && sdl_keycode <= SDLK_KP_PERIOD
+            && SDL_TextInputActive(im->screen->window)
+            && sc_keypad_uses_text(&im->keypad_text, event)) {
+        return;
+    }
 
     uint64_t ack_to_wait = SC_SEQUENCE_INVALID;
     bool is_ctrl_v = ctrl && !shift && sdl_keycode == SDLK_V && down && !repeat;
