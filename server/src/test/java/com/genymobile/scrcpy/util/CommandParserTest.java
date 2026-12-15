@@ -10,7 +10,7 @@ import org.junit.Test;
 public class CommandParserTest {
     @Test
     public void testParseDisplayInfoFromDumpsysDisplay() {
-        /* @formatter:off */
+        // @formatter:off
         String partialOutput = "Logical Displays: size=1\n"
                 + "  Display 0:\n"
                 + "mDisplayId=0\n"
@@ -39,6 +39,7 @@ public class CommandParserTest {
                 + "DeviceProductInfo{name=, manufacturerPnpId=QCM, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, "
                 + "relativeAddress=null}, removeMode 0}\n"
                 + "    mRequestedMinimalPostProcessing=false\n";
+        // @formatter:on
         DisplayInfo displayInfo = DisplayManager.parseDisplayInfo(partialOutput, 0);
         Assert.assertNotNull(displayInfo);
         Assert.assertEquals(0, displayInfo.getDisplayId());
@@ -52,7 +53,7 @@ public class CommandParserTest {
 
     @Test
     public void testParseDisplayInfoFromDumpsysDisplayWithRotation() {
-        /* @formatter:off */
+        // @formatter:off
         String partialOutput = "Logical Displays: size=1\n"
                 + "  Display 0:\n"
                 + "mDisplayId=0\n"
@@ -81,6 +82,7 @@ public class CommandParserTest {
                 + "DeviceProductInfo{name=, manufacturerPnpId=QCM, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, "
                 + "relativeAddress=null}, removeMode 0}\n"
                 + "    mRequestedMinimalPostProcessing=false";
+        // @formatter:on
         DisplayInfo displayInfo = DisplayManager.parseDisplayInfo(partialOutput, 0);
         Assert.assertNotNull(displayInfo);
         Assert.assertEquals(0, displayInfo.getDisplayId());
@@ -94,7 +96,7 @@ public class CommandParserTest {
 
     @Test
     public void testParseDisplayInfoFromDumpsysDisplayAPI31() {
-        /* @formatter:off */
+        // @formatter:off
         String partialOutput = "Logical Displays: size=1\n"
                 + "  Display 0:\n"
                 + "    mDisplayId=0\n"
@@ -128,6 +130,7 @@ public class CommandParserTest {
                 + "    mRequestedMinimalPostProcessing=false\n"
                 + "    mFrameRateOverrides=[]\n"
                 + "    mPendingFrameRateOverrideUids={}\n";
+        // @formatter:on
         DisplayInfo displayInfo = DisplayManager.parseDisplayInfo(partialOutput, 0);
         Assert.assertNotNull(displayInfo);
         Assert.assertEquals(0, displayInfo.getDisplayId());
@@ -141,7 +144,7 @@ public class CommandParserTest {
 
     @Test
     public void testParseDisplayInfoFromDumpsysDisplayAPI31NoFlags() {
-        /* @formatter:off */
+        // @formatter:off
         String partialOutput = "Logical Displays: size=1\n"
                 + "  Display 0:\n"
                 + "    mDisplayId=0\n"
@@ -175,6 +178,7 @@ public class CommandParserTest {
                 + "    mRequestedMinimalPostProcessing=false\n"
                 + "    mFrameRateOverrides=[]\n"
                 + "    mPendingFrameRateOverrideUids={}\n";
+        // @formatter:on
         DisplayInfo displayInfo = DisplayManager.parseDisplayInfo(partialOutput, 0);
         Assert.assertNotNull(displayInfo);
         Assert.assertEquals(0, displayInfo.getDisplayId());
@@ -187,7 +191,7 @@ public class CommandParserTest {
 
     @Test
     public void testParseDisplayInfoFromDumpsysDisplayAPI29WithNoFlags() {
-        /* @formatter:off */
+        // @formatter:off
         String partialOutput = "Logical Displays: size=2\n"
                 + "  Display 0:\n"
                 + "    mDisplayId=0\n"
@@ -231,6 +235,7 @@ public class CommandParserTest {
                 + "110, mode 92, defaultMode 92, modes [{id=92, width=800, height=110, fps=60.0}], colorMode 0, supportedColorModes [0], "
                 + "hdrCapabilities null, rotation 0, density 200 (200.0 x 200.0) dpi, layerStack 31, appVsyncOff 0, presDeadline 16666666, "
                 + "type VIRTUAL, state OFF, owner com.test.system (uid 10040), FLAG_PRIVATE, removeMode 1}\n";
+        // @formatter:on
         DisplayInfo displayInfo = DisplayManager.parseDisplayInfo(partialOutput, 31);
         Assert.assertNotNull(displayInfo);
         Assert.assertEquals(31, displayInfo.getDisplayId());

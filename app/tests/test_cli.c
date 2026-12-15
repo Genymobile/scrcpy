@@ -15,7 +15,7 @@ static void test_flag_version(void) {
 
     char *argv[] = {"scrcpy", "-v"};
 
-    bool ok = scrcpy_parse_args(&args, 2, argv);
+    bool ok = scrcpy_init_from_argv(&args, 2, argv);
     assert(ok);
     assert(!args.help);
     assert(args.version);
@@ -30,7 +30,7 @@ static void test_flag_help(void) {
 
     char *argv[] = {"scrcpy", "-h"};
 
-    bool ok = scrcpy_parse_args(&args, 2, argv);
+    bool ok = scrcpy_init_from_argv(&args, 2, argv);
     assert(ok);
     assert(args.help);
     assert(!args.version);
@@ -69,7 +69,7 @@ static void test_options(void) {
         "--window-borderless",
     };
 
-    bool ok = scrcpy_parse_args(&args, ARRAY_LEN(argv), argv);
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
     assert(ok);
 
     const struct scrcpy_options *opts = &args.opts;
@@ -110,7 +110,7 @@ static void test_options2(void) {
         "--record", "file.mp4", // cannot enable --no-playback without recording
     };
 
-    bool ok = scrcpy_parse_args(&args, ARRAY_LEN(argv), argv);
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
     assert(ok);
 
     const struct scrcpy_options *opts = &args.opts;
@@ -139,7 +139,7 @@ static void test_list_options(void) {
         "--list-apps",
     };
 
-    bool ok = scrcpy_parse_args(&args, ARRAY_LEN(argv), argv);
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
     assert(ok);
 
     const struct scrcpy_options *opts = &args.opts;
@@ -157,7 +157,7 @@ static void test_vd_enable_freeform(void) {
     assert(!args.opts.vd_enable_freeform);
 
     char *argv[] = {"scrcpy", "--new-display", "--vd-enable-freeform"};
-    bool ok = scrcpy_parse_args(&args, ARRAY_LEN(argv), argv);
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
     assert(ok);
     assert(args.opts.new_display);
     assert(args.opts.vd_enable_freeform);
@@ -166,12 +166,14 @@ static void test_vd_enable_freeform(void) {
 
     args.opts = scrcpy_options_default;
     char *reversed[] = {
-        "scrcpy", "--vd-enable-freeform", "--new-display=1920x1080/240",
+        "scrcpy", "--vd-enable-freeform", "--vd-name=Work",
+        "--new-display=1920x1080/240",
     };
-    ok = scrcpy_parse_args(&args, ARRAY_LEN(reversed), reversed);
+    ok = scrcpy_init_from_argv(&args, ARRAY_LEN(reversed), reversed);
     assert(ok);
     assert(args.opts.vd_enable_freeform);
     assert(!strcmp(args.opts.new_display, "1920x1080/240"));
+    assert(args.opts.vd_name && !strcmp(args.opts.vd_name, "Work"));
 }
 
 static void test_vd_enable_freeform_invalid_options(void) {
@@ -202,7 +204,7 @@ static void test_vd_enable_freeform_invalid_options(void) {
         struct scrcpy_cli_args args = {
             .opts = scrcpy_options_default,
         };
-        bool ok = scrcpy_parse_args(&args, argc, cases[i]);
+        bool ok = scrcpy_init_from_argv(&args, argc, cases[i]);
         assert(!ok);
     }
 }

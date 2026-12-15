@@ -178,13 +178,13 @@ sc_v4l2_sink_open(struct sc_v4l2_sink *vs, const AVCodecContext *ctx,
     const AVCodec *encoder = avcodec_find_encoder(AV_CODEC_ID_RAWVIDEO);
     if (!encoder) {
         LOGE("Raw video encoder not found");
-        return false;
+        goto error_cond_destroy;
     }
 
     vs->format_ctx = avformat_alloc_context();
     if (!vs->format_ctx) {
         LOG_OOM();
-        return false;
+        goto error_cond_destroy;
     }
 
     vs->format_ctx->oformat = format;

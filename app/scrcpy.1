@@ -550,7 +550,7 @@ Default is 0.
 .BI "\-\-render\-driver " name
 Request SDL to use the given render driver (this is just a hint).
 
-Supported names are currently "direct3d", "opengl", "opengles2", "opengles", "metal" and "software".
+Supported names are currently "direct3d", "direct3d11", "direct3d12", "opengl", "opengles2", "metal", "vulkan", "gpu" and "software".
 
 <https://wiki.libsdl.org/SDL_HINT_RENDER_DRIVER>
 
@@ -671,6 +671,12 @@ Requires \fB\-\-new\-display\fR and Android 17 or newer.
 Cleanup attempts to restore the original \fBenable_freeform_support\fR setting on exit.
 
 Incompatible with \fB\-\-no\-cleanup\fR and \fB\-\-no\-vd\-system\-decorations\fR.
+
+.TP
+.BI "\-\-vd\-name " name
+Set the name of the virtual display created by scrcpy.
+
+Default is "scrcpy".
 
 .TP
 .BI "\-\-video\-buffer " ms

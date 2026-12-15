@@ -334,8 +334,16 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Install dependencies
-        run: brew install meson nasm libiconv zlib automake
-             # autoconf and libtool are already installed on macos-13
+        # Homebrew no longer provides bottles for macOS x86_64, so installing
+        # meson from Homebrew would build Python (and many other dependencies)
+        # from source, and its link step conflicts with the Python already
+        # installed on the runner. Install meson and ninja from PyPI instead.
+        run: |
+            pipx install meson
+            pipx install ninja
+            echo "$(pipx environment --value PIPX_BIN_DIR)" >> "$GITHUB_PATH"
+            brew install nasm libiconv zlib automake
+            # autoconf and libtool are already installed on macos-15-intel
 
       - name: Build
         env:

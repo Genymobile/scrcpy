@@ -440,6 +440,10 @@ execute_server(struct sc_server *server,
     if (params->vd_enable_freeform) {
         ADD_PARAM("vd_enable_freeform=true");
     }
+    if (params->vd_name) {
+        VALIDATE_STRING(params->vd_name);
+        ADD_PARAM("vd_name=%s", params->vd_name);
+    }
     if (params->keep_active) {
         ADD_PARAM("keep_active=true");
     }

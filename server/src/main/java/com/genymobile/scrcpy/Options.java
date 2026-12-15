@@ -68,6 +68,7 @@ public class Options {
     private boolean vdDestroyContent = true;
     private boolean vdSystemDecorations = true;
     private boolean vdEnableFreeform;
+    private String vdName = "scrcpy";
     private boolean flexDisplay;
 
     private boolean keepActive;
@@ -270,6 +271,10 @@ public class Options {
 
     public boolean getVDEnableFreeform() {
         return vdEnableFreeform;
+    }
+
+    public String getVDName() {
+        return vdName;
     }
 
     public boolean getKeepActive() {
@@ -537,6 +542,12 @@ public class Options {
                     break;
                 case "vd_enable_freeform":
                     options.vdEnableFreeform = Boolean.parseBoolean(value);
+                    break;
+                case "vd_name":
+                    if (value.isEmpty()) {
+                        throw new IllegalArgumentException("vd_name must not be empty");
+                    }
+                    options.vdName = value;
                     break;
                 case "flex_display":
                     options.flexDisplay = Boolean.parseBoolean(value);

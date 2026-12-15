@@ -64,6 +64,7 @@ public class NewDisplayCapture extends SurfaceCapture {
     private final boolean vdDestroyContent;
     private final boolean vdSystemDecorations;
     private final boolean vdEnableFreeform;
+    private final String vdName;
     private final boolean flexDisplay;
 
     private VideoConstraints videoConstraints;
@@ -92,6 +93,7 @@ public class NewDisplayCapture extends SurfaceCapture {
         this.vdDestroyContent = options.getVDDestroyContent();
         this.vdSystemDecorations = options.getVDSystemDecorations();
         this.vdEnableFreeform = options.getVDEnableFreeform();
+        this.vdName = options.getVDName();
         this.flexDisplay = options.getFlexDisplay();
 
         if (flexDisplay) {
@@ -221,21 +223,25 @@ public class NewDisplayCapture extends SurfaceCapture {
 
     private void startNew(Surface surface) throws ConfigurationException {
         try {
-            boolean contentModeSwitch = vdSystemDecorations && Build.VERSION.SDK_INT >= AndroidVersions.API_37_ANDROID_17;
+            // On Android 17, make the display eligible for desktop mode, otherwise some launchers fail to start apps.
+            // The system then manages the system decorations by itself, so this replaces VIRTUAL_DISPLAY_FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS
+            // (VIRTUAL_DISPLAY_FLAG_ALLOWS_CONTENT_MODE_SWITCH is ignored if SHOULD_SHOW_SYSTEM_DECORATIONS or OWN_CONTENT_ONLY is set).
+            boolean contentModeSwitch = Build.VERSION.SDK_INT >= AndroidVersions.API_37_ANDROID_17 && vdSystemDecorations;
 
             int flags = VIRTUAL_DISPLAY_FLAG_PUBLIC
                     | VIRTUAL_DISPLAY_FLAG_PRESENTATION
                     | VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH
                     | VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT;
-            if (!contentModeSwitch) {
+            if (contentModeSwitch) {
+                flags |= VIRTUAL_DISPLAY_FLAG_ALLOWS_CONTENT_MODE_SWITCH;
+            } else {
                 flags |= VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY;
+                if (vdSystemDecorations) {
+                    flags |= VIRTUAL_DISPLAY_FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS;
+                }
             }
             if (vdDestroyContent) {
                 flags |= VIRTUAL_DISPLAY_FLAG_DESTROY_CONTENT_ON_REMOVAL;
-            }
-            if (vdSystemDecorations) {
-                flags |= contentModeSwitch ? VIRTUAL_DISPLAY_FLAG_ALLOWS_CONTENT_MODE_SWITCH
-                        : VIRTUAL_DISPLAY_FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS;
             }
             if (Build.VERSION.SDK_INT >= AndroidVersions.API_33_ANDROID_13) {
                 flags |= VIRTUAL_DISPLAY_FLAG_TRUSTED
@@ -248,7 +254,7 @@ public class NewDisplayCapture extends SurfaceCapture {
                 }
             }
             VirtualDisplay vd = ServiceManager.getDisplayManager()
-                    .createNewVirtualDisplay("scrcpy", displaySize.getWidth(), displaySize.getHeight(), dpi, surface, flags);
+                    .createNewVirtualDisplay(vdName, displaySize.getWidth(), displaySize.getHeight(), dpi, surface, flags);
             setCurrentVirtualDisplay(vd); // used for client resize
             int virtualDisplayId = vd.getDisplay().getDisplayId();
             Ln.i("New display: " + displaySize.getWidth() + "x" + displaySize.getHeight() + "/" + dpi + " (id=" + virtualDisplayId + ")");

@@ -104,6 +104,7 @@ _scrcpy() {
         -v --version
         -V --verbosity=
         --vd-enable-freeform
+        --vd-name=
         --video-buffer=
         --video-codec=
         --video-codec-options=
@@ -182,7 +183,7 @@ _scrcpy() {
             return
             ;;
         --render-driver)
-            COMPREPLY=($(compgen -W 'direct3d opengl opengles2 opengles metal software' -- "$cur"))
+            COMPREPLY=($(compgen -W 'direct3d direct3d11 direct3d12 opengl opengles2 metal vulkan gpu software' -- "$cur"))
             return
             ;;
         --render-fit)
@@ -237,6 +238,7 @@ _scrcpy() {
         |--tunnel-port \
         |--v4l2-buffer \
         |--v4l2-sink \
+        |--vd-name \
         |--video-buffer \
         |--video-codec-options \
         |--video-encoder \

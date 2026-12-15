@@ -5,9 +5,9 @@ set -ex
 # Google only provides x86 Windows platform-tools, so the same adb.exe is used
 # for all Windows targets (on Windows ARM64, it runs via emulation).
 
-VERSION=37.0.1
+VERSION=37.0.4
 URL="https://dl.google.com/android/repository/platform-tools_r$VERSION-win.zip"
-SHA256SUM=45f4d63113e895ebde0c90f194099a4676b6ac653bd28d54314a9e022bbc1a99
+SHA256SUM=03970b47fa3fa4115287c1ed1a47226bbee4d7af467abf42b31ddcdbac02722a
 
 PROJECT_DIR="platform-tools-$VERSION-windows"
 FILENAME="$PROJECT_DIR.zip"

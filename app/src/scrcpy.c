@@ -414,6 +414,7 @@ scrcpy(struct scrcpy_options *options) {
         .control = options->control,
         .display_id = options->display_id,
         .new_display = options->new_display,
+        .vd_name = options->vd_name,
         .display_ime_policy = options->display_ime_policy,
         .video = options->video,
         .audio = options->audio,
@@ -668,6 +669,7 @@ scrcpy(struct scrcpy_options *options) {
             ok = sc_usb_select_device(&s->usb, serial, &usb_device);
             if (!ok) {
                 sc_usb_destroy(&s->usb);
+                sc_acksync_destroy(&s->acksync);
                 goto end;
             }
 
