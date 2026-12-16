@@ -70,13 +70,7 @@ write_packet(struct sc_v4l2_sink *vs, AVPacket *packet) {
 
     rescale_packet(vs, packet);
 
-    bool ok = av_write_frame(vs->format_ctx, packet) >= 0;
-
-    // Failing to write the last frame is not very serious, no future frame may
-    // depend on it, so the resulting file will still be valid
-    (void) ok;
-
-    return true;
+    return av_write_frame(vs->format_ctx, packet) >= 0;
 }
 
 static bool
