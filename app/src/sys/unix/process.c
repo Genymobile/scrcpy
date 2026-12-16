@@ -179,6 +179,25 @@ sc_process_execute_p(const char *const argv[], sc_pid *pid, unsigned flags,
 
     close(internal[0]);
 
+    if (res != SC_PROCESS_SUCCESS) {
+        // The caller only takes ownership of the pipes and the process on
+        // success. Close them and reap the child here.
+        if (pin) {
+            close(in[0]);
+            close(in[1]);
+        }
+        if (pout) {
+            close(out[0]);
+            close(out[1]);
+        }
+        if (perr) {
+            close(err[0]);
+            close(err[1]);
+        }
+        sc_process_close(*pid);
+        return res;
+    }
+
     if (pin) {
         close(in[0]);
         *pin = in[1];
@@ -192,7 +211,7 @@ sc_process_execute_p(const char *const argv[], sc_pid *pid, unsigned flags,
         close(err[1]);
     }
 
-    return res;
+    return SC_PROCESS_SUCCESS;
 }
 
 bool
