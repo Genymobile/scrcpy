@@ -15,6 +15,15 @@ If you encounter any error, the first step is to upgrade to the latest version.
 This is typically not a bug in _scrcpy_, but a problem in your environment.
 
 
+### Server upload summary on standard error
+
+At startup, scrcpy uses `adb push` to upload its server to the device. Recent
+versions of `adb` write the transfer summary to standard error, so some tools
+display it alongside errors. The line `scrcpy-server: 1 file pushed, 0 skipped.`
+reports a successful upload. If scrcpy fails to start, check the rest of the
+output for an `ERROR:` message.
+
+
 ### `adb` not found
 
 You need `adb` accessible from your `PATH`.
