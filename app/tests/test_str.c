@@ -350,6 +350,20 @@ static void test_wrap_lines(void) {
     free(formatted);
 }
 
+static void test_wrap_lines_long_word(void) {
+    // A word longer than the available width must not be preceded by an
+    // empty line, even if it is the first word
+    char *formatted = sc_str_wrap_lines("abcdefghij klm", 10, 4);
+    assert(formatted);
+    assert(!strcmp(formatted, "    abcdefghij\n    klm"));
+    free(formatted);
+
+    formatted = sc_str_wrap_lines("ab abcdefghij\nabcdefghijk", 10, 4);
+    assert(formatted);
+    assert(!strcmp(formatted, "    ab\n    abcdefghij\n    abcdefghijk"));
+    free(formatted);
+}
+
 static void test_index_of_column(void) {
     assert(sc_str_index_of_column("a bc  d", 0, " ") == 0);
     assert(sc_str_index_of_column("a bc  d", 1, " ") == 2);
@@ -422,6 +436,7 @@ int main(int argc, char *argv[]) {
     test_parse_integer_with_suffix();
     test_strlist_contains();
     test_wrap_lines();
+    test_wrap_lines_long_word();
     test_index_of_column();
     test_remove_trailing_cr();
     test_to_hex_string();
