@@ -336,7 +336,10 @@ sc_recorder_process_packets(struct sc_recorder *recorder) {
             audio_pkt = sc_vecdeque_pop(&recorder->audio_queue);
         }
 
-        if (recorder->stopped && !video_pkt && !audio_pkt) {
+        // Read the stop flag together with the queues: a missing packet
+        // may be queued just after we release the mutex, before a stop.
+        bool stopped = recorder->stopped;
+        if (stopped && !video_pkt && !audio_pkt) {
             assert(sc_vecdeque_is_empty(&recorder->video_queue));
             assert(sc_vecdeque_is_empty(&recorder->audio_queue));
             sc_mutex_unlock(&recorder->mutex);
@@ -368,7 +371,7 @@ sc_recorder_process_packets(struct sc_recorder *recorder) {
             } else if (recorder->video && recorder->audio && video_pkt
                     && audio_pkt) {
                 pts_origin = MIN(video_pkt->pts, audio_pkt->pts);
-            } else if (recorder->stopped) {
+            } else if (stopped) {
                 if (video_pkt) {
                     // The recorder is stopped without audio, record the video
                     // packets
