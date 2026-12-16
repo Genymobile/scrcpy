@@ -166,8 +166,14 @@ sc_process_execute_p(const char *const argv[], sc_pid *pid, unsigned flags,
 
     enum sc_process_result res = SC_PROCESS_SUCCESS;
     // wait for EOF or receive err from child
-    if (read(internal[0], &res, sizeof(res)) == -1) {
+    ssize_t r;
+    do {
+        r = read(internal[0], &res, sizeof(res));
+    } while (r == -1 && errno == EINTR);
+    if (r == -1) {
         perror("read");
+        // The child may have successfully executed the command.
+        sc_process_terminate(*pid);
         res = SC_PROCESS_ERROR_GENERIC;
     }
 
@@ -175,18 +181,40 @@ sc_process_execute_p(const char *const argv[], sc_pid *pid, unsigned flags,
 
     if (pin) {
         close(in[0]);
+    }
+    if (pout) {
+        close(out[1]);
+    }
+    if (perr) {
+        close(err[1]);
+    }
+
+    if (res != SC_PROCESS_SUCCESS) {
+        // The caller only takes ownership on success.
+        if (pin) {
+            close(in[1]);
+        }
+        if (pout) {
+            close(out[0]);
+        }
+        if (perr) {
+            close(err[0]);
+        }
+        sc_process_close(*pid);
+        return res;
+    }
+
+    if (pin) {
         *pin = in[1];
     }
     if (pout) {
         *pout = out[0];
-        close(out[1]);
     }
     if (perr) {
         *perr = err[0];
-        close(err[1]);
     }
 
-    return res;
+    return SC_PROCESS_SUCCESS;
 }
 
 bool
