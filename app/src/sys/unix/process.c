@@ -172,6 +172,8 @@ sc_process_execute_p(const char *const argv[], sc_pid *pid, unsigned flags,
     } while (r == -1 && errno == EINTR);
     if (r == -1) {
         perror("read");
+        // The child may have successfully executed the command
+        sc_process_terminate(*pid);
         res = SC_PROCESS_ERROR_GENERIC;
     }
 
