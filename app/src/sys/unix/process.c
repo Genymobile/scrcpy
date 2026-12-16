@@ -166,7 +166,11 @@ sc_process_execute_p(const char *const argv[], sc_pid *pid, unsigned flags,
 
     enum sc_process_result res = SC_PROCESS_SUCCESS;
     // wait for EOF or receive err from child
-    if (read(internal[0], &res, sizeof(res)) == -1) {
+    ssize_t r;
+    do {
+        r = read(internal[0], &res, sizeof(res));
+    } while (r == -1 && errno == EINTR);
+    if (r == -1) {
         perror("read");
         res = SC_PROCESS_ERROR_GENERIC;
     }
