@@ -593,7 +593,7 @@ sc_screen_init(struct sc_screen *screen,
     if (params->window_borderless) {
         window_flags |= SDL_WINDOW_BORDERLESS;
     }
-    if (params->video) {
+    if (params->video && params->window_resizable) {
         // The window will be shown on first frame
         window_flags |= SDL_WINDOW_RESIZABLE;
     }
