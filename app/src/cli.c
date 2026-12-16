@@ -603,7 +603,7 @@ static const struct sc_option options[] = {
     },
     {
         .longopt_id = OPT_NAVIGATION_BAR,
-        .longopt = "navigation-bar",
+        .longopt = "navbar",
         .text = "Show clickable Recents, Home and Back buttons below the "
                 "mirrored display.",
     },
@@ -3580,12 +3580,12 @@ validate_args(struct scrcpy_cli_args *args) {
                 || opts->video_source != SC_VIDEO_SOURCE_DISPLAY
                 || opts->keyboard_input_mode == SC_KEYBOARD_INPUT_MODE_DISABLED
                 || opts->mouse_input_mode != SC_MOUSE_INPUT_MODE_SDK) {
-            LOGE("--navigation-bar requires display mirroring with control, "
+            LOGE("--navbar requires display mirroring with control, "
                  "keyboard input and --mouse=sdk");
             return false;
         }
         if (opts->flex_display || opts->render_fit == SC_RENDER_FIT_UNSCALED) {
-            LOGE("--navigation-bar is incompatible with --flex-display and "
+            LOGE("--navbar is incompatible with --flex-display and "
                  "--render-fit=unscaled");
             return false;
         }

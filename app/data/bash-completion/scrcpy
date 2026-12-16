@@ -52,7 +52,7 @@ _scrcpy() {
         --min-size-alignment=
         --mouse=
         --mouse-bind=
-        --navigation-bar
+        --navbar
         -n --no-control
         -N --no-playback
         --new-display

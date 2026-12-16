@@ -39,7 +39,7 @@ scrcpy --no-window-aspect-ratio-lock
 To add mouse controls below the mirrored display:
 
 ```bash
-scrcpy --navigation-bar
+scrcpy --navbar
 ```
 
 Click the square for Recents, the circle for Home or the triangle for Back.

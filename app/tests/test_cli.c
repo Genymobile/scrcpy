@@ -39,7 +39,7 @@ static void test_flag_help(void) {
 static void test_navigation_bar(void) {
     assert(!scrcpy_options_default.navigation_bar);
     struct scrcpy_cli_args args = {.opts = scrcpy_options_default};
-    char *argv[] = {"scrcpy", "--navigation-bar"};
+    char *argv[] = {"scrcpy", "--navbar"};
     bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
     assert(ok && args.opts.navigation_bar);
 
@@ -47,7 +47,7 @@ static void test_navigation_bar(void) {
                          "--render-fit=unscaled", "--no-video"};
     for (unsigned i = 0; i < ARRAY_LEN(conflicts); ++i) {
         struct scrcpy_cli_args invalid = {.opts = scrcpy_options_default};
-        char *bad[] = {"scrcpy", "--navigation-bar", conflicts[i]};
+        char *bad[] = {"scrcpy", "--navbar", conflicts[i]};
         ok = scrcpy_init_from_argv(&invalid, ARRAY_LEN(bad), bad);
         assert(!ok);
     }
