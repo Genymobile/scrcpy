@@ -17,6 +17,7 @@
 #include "frame_buffer.h"
 #include "input_manager.h"
 #include "mouse_capture.h"
+#include "nav_bar.h"
 #include "options.h"
 #include "texture.h"
 #include "trait/key_processor.h"
@@ -77,7 +78,9 @@ struct sc_screen {
     enum sc_render_fit render_fit;
 
     struct sc_size frame_size;
-    struct sc_size content_size; // rotated frame_size
+    struct sc_size content_size; // oriented frame plus optional navigation bar
+    bool navigation_bar;
+    struct sc_nav_bar nav_bar;
 
     bool resize_pending; // resize requested while fullscreen or maximized
     // The content size the last time the window was not maximized or
@@ -86,7 +89,7 @@ struct sc_screen {
 
     // client orientation
     enum sc_orientation orientation;
-    // rectangle of the content (excluding black borders)
+    // video rectangle (excluding black borders and navigation bar)
     struct SDL_FRect rect;
     bool window_shown;
 
@@ -142,6 +145,7 @@ struct sc_screen_params {
 
     bool window_aspect_ratio_lock;
     bool window_borderless;
+    bool navigation_bar;
 
     enum sc_render_fit render_fit;
     enum sc_orientation orientation;

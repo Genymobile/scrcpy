@@ -31,6 +31,7 @@ enum {
     OPT_WINDOW_WIDTH,
     OPT_WINDOW_HEIGHT,
     OPT_WINDOW_BORDERLESS,
+    OPT_NAVIGATION_BAR,
     OPT_MAX_FPS,
     OPT_DISPLAY_ID,
     OPT_RENDER_DRIVER,
@@ -599,6 +600,12 @@ static const struct sc_option options[] = {
                 " 'n': trigger shortcut \"expand notification panel\"\n"
                 "Default is 'bhsn:++++' for SDK mouse, and '++++:bhsn' for AOA "
                 "and UHID.",
+    },
+    {
+        .longopt_id = OPT_NAVIGATION_BAR,
+        .longopt = "navigation-bar",
+        .text = "Show clickable Recents, Home and Back buttons below the "
+                "mirrored display.",
     },
     {
         .shortopt = 'n',
@@ -2715,6 +2722,9 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
                     return false;
                 }
                 break;
+            case OPT_NAVIGATION_BAR:
+                opts->navigation_bar = true;
+                break;
             case OPT_WINDOW_BORDERLESS:
                 opts->window_borderless = true;
                 break;
@@ -3564,6 +3574,22 @@ validate_args(struct scrcpy_cli_args *args) {
         return false;
     }
 # endif
+
+    if (opts->navigation_bar) {
+        if (!opts->control || !opts->video_playback || otg
+                || opts->video_source != SC_VIDEO_SOURCE_DISPLAY
+                || opts->keyboard_input_mode == SC_KEYBOARD_INPUT_MODE_DISABLED
+                || opts->mouse_input_mode != SC_MOUSE_INPUT_MODE_SDK) {
+            LOGE("--navigation-bar requires display mirroring with control, "
+                 "keyboard input and --mouse=sdk");
+            return false;
+        }
+        if (opts->flex_display || opts->render_fit == SC_RENDER_FIT_UNSCALED) {
+            LOGE("--navigation-bar is incompatible with --flex-display and "
+                 "--render-fit=unscaled");
+            return false;
+        }
+    }
 
     if (opts->start_fps_counter && !opts->video_playback) {
         LOGW("--print-fps has no effect without video playback");

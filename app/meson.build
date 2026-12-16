@@ -26,6 +26,7 @@ src = [
     'src/keyboard_sdk.c',
     'src/mouse_capture.c',
     'src/mouse_sdk.c',
+    'src/nav_bar.c',
     'src/opengl.c',
     'src/options.c',
     'src/packet_merger.c',
@@ -309,6 +310,10 @@ if get_option('buildtype') == 'debug'
         ['test_device_msg_deserialize', [
             'tests/test_device_msg_deserialize.c',
             'src/device_msg.c',
+        ]],
+        ['test_nav_bar', [
+            'tests/test_nav_bar.c',
+            'src/nav_bar.c',
         ]],
         ['test_orientation', [
             'tests/test_orientation.c',

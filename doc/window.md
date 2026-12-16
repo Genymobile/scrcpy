@@ -34,6 +34,22 @@ behavior:
 scrcpy --no-window-aspect-ratio-lock
 ```
 
+## Navigation bar
+
+To add mouse controls below the mirrored display:
+
+```bash
+scrcpy --navigation-bar
+```
+
+Click the square for Recents, the circle for Home or the triangle for Back.
+The bar is drawn in the scrcpy window only. It does not change the navigation
+mode on the device or appear in recordings.
+
+This option requires display mirroring with control, keyboard input and the
+default mouse mode (`--mouse=sdk`). It is incompatible with `--flex-display`
+and `--render-fit=unscaled`.
+
 ## Background color
 
 To maintain the device aspect ratio (when using `--no-window-aspect-ratio-lock`
