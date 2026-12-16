@@ -310,6 +310,9 @@ if get_option('buildtype') == 'debug'
             'tests/test_device_msg_deserialize.c',
             'src/device_msg.c',
         ]],
+        ['test_keypad', [
+            'tests/test_keypad.c',
+        ]],
         ['test_orientation', [
             'tests/test_orientation.c',
             'src/options.c',
