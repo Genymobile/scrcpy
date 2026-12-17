@@ -344,6 +344,10 @@ public class NewDisplayCapture extends SurfaceCapture {
         return initialDpi * num / den;
     }
 
+    public boolean isFlexDisplay() {
+        return flexDisplay;
+    }
+
     public void requestResize(int width, int height) {
         if (!flexDisplay) {
             throw new IllegalStateException("Cannot resize a non-flex display");
@@ -356,7 +360,9 @@ public class NewDisplayCapture extends SurfaceCapture {
             return;
         }
 
-        Size newSize = new Size(width, height).constrain(constraints, false);
+        // Always keep the aspect ratio of the client window: the display shrinks as a whole to
+        // fit the encoder limits, so the video fills the window (no bars, no cropping, no stretch).
+        Size newSize = new Size(width, height).constrain(constraints, true);
         if (Ln.isEnabled(Ln.Level.VERBOSE)) {
             Ln.v(getClass().getSimpleName() + ": requestResize(" + width + ", " + height + ")");
             Ln.v(getClass().getSimpleName() + ": constrained size = " + newSize);
