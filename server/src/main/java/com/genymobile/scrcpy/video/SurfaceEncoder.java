@@ -76,6 +76,35 @@ public class SurfaceEncoder implements AsyncProcessor {
     // example a level-3 limit for an encoder that handles 2560x1600), so they are not used to
     // downsize it.
     private boolean softwareEncoder;
+    private boolean switchToSoftware;
+
+    private boolean isUnlimitedFlexDisplay() {
+        return capture instanceof NewDisplayCapture && ((NewDisplayCapture) capture).isFlexDisplay();
+    }
+
+    private static String findSoftwareEncoder(String mimeType) {
+        if (Build.VERSION.SDK_INT < AndroidVersions.API_29_ANDROID_10) {
+            return null;
+        }
+        // Prefer the Codec2 software encoder (c2.android.*): the legacy OMX one has far lower limits
+        String found = null;
+        for (MediaCodecInfo info : new android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
+            if (!info.isEncoder() || !info.isSoftwareOnly()) {
+                continue;
+            }
+            for (String type : info.getSupportedTypes()) {
+                if (type.equalsIgnoreCase(mimeType)) {
+                    if (info.getName().startsWith("c2.android.")) {
+                        return info.getName();
+                    }
+                    if (found == null) {
+                        found = info.getName();
+                    }
+                }
+            }
+        }
+        return found;
+    }
 
     private void streamCapture() throws IOException, ConfigurationException {
         Codec codec = streamer.getCodec();
@@ -192,6 +221,12 @@ public class SurfaceEncoder implements AsyncProcessor {
                         surface.release();
                     }
                 }
+                if (switchToSoftware) {
+                    switchToSoftware = false;
+                    mediaCodec.release();
+                    mediaCodec = createMediaCodec(codec, findSoftwareEncoder(codec.getMimeType()));
+                    softwareEncoder = true;
+                }
             } while (alive);
         } finally {
             mediaCodec.release();
@@ -210,6 +245,17 @@ public class SurfaceEncoder implements AsyncProcessor {
                 return true;
             }
         }
+
+        if (isUnlimitedFlexDisplay() && !softwareEncoder && findSoftwareEncoder(streamer.getCodec().getMimeType()) != null) {
+            // A flex display follows the client window with no size limit: if the hardware
+            // encoder rejects the size, use the software encoder at the same size first.
+            Ln.i("The encoder rejected " + currentSize + ", switching to the software encoder");
+            switchToSoftware = true;
+            return true;
+        }
+        // Past this point the encoder in use is the last resort: its limit is real (for example
+        // 2560 px for the software H.264 encoder of many phones), so the size shrinks step by step
+        // until it is accepted. The limit found is kept for the next resizes.
 
         if (!downsizeOnError) {
             // Must fail immediately
