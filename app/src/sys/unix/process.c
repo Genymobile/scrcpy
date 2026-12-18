@@ -144,9 +144,10 @@ sc_process_execute_p(const char *const argv[], sc_pid *pid, unsigned flags,
 
         if (fcntl(internal[1], F_SETFD, FD_CLOEXEC) == 0) {
             execvp(argv[0], (char *const *) argv);
-            perror("exec");
+            // Read errno before calling perror()
             err = errno == ENOENT ? SC_PROCESS_ERROR_MISSING_BINARY
                                   : SC_PROCESS_ERROR_GENERIC;
+            perror("exec");
         } else {
             perror("fcntl");
             err = SC_PROCESS_ERROR_GENERIC;
