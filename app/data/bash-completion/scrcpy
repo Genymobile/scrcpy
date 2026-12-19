@@ -2,7 +2,7 @@ _scrcpy() {
     local cur prev words cword
     local opts="
         --always-on-top
-        --angle
+        --angle=
         --audio-bit-rate=
         --audio-buffer=
         --audio-codec=
@@ -212,7 +212,8 @@ _scrcpy() {
             COMPREPLY=($(compgen -W 'auto disabled vaapi d3d11va videotoolbox' -- "$cur"))
             return
             ;;
-        --audio-bit-rate \
+        --angle \
+        |--audio-bit-rate \
         |--audio-buffer \
         |-b|--video-bit-rate \
         |--audio-codec-options \
@@ -229,11 +230,14 @@ _scrcpy() {
         |--display-id \
         |--max-fps \
         |-m|--max-size \
+        |--mouse-bind \
         |--new-display \
         |-p|--port \
         |--push-target \
         |--rotation \
         |--screen-off-timeout \
+        |--start-app \
+        |--time-limit \
         |--tunnel-host \
         |--tunnel-port \
         |--v4l2-buffer \
