@@ -118,7 +118,7 @@ It will generate win32 and win64 releases into `dist/`.
 From Windows, you need [MSYS2] to build the project. From an MSYS2 terminal,
 install the required packages:
 
-[MSYS2]: http://www.msys2.org/
+[MSYS2]: https://www.msys2.org/
 
 ```bash
 # runtime dependencies
