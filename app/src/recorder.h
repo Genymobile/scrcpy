@@ -80,7 +80,8 @@ sc_recorder_start(struct sc_recorder *recorder);
 void
 sc_recorder_stop(struct sc_recorder *recorder);
 
-void
+// Wait for the recorder thread and return whether recording succeeded.
+bool
 sc_recorder_join(struct sc_recorder *recorder);
 
 void

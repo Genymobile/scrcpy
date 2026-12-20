@@ -8,6 +8,7 @@
 #include <libavformat/avformat.h>
 #include <libavutil/time.h>
 #include <libavutil/display.h>
+#include <libavutil/error.h>
 
 #include "util/log.h"
 #include "util/str.h"
@@ -164,10 +165,11 @@ sc_recorder_open_output_file(struct sc_recorder *recorder) {
     return true;
 }
 
-static void
+static int
 sc_recorder_close_output_file(struct sc_recorder *recorder) {
-    avio_close(recorder->ctx->pb);
+    int ret = avio_close(recorder->ctx->pb);
     avformat_free_context(recorder->ctx);
+    return ret;
 }
 
 static inline bool
@@ -441,7 +443,8 @@ sc_recorder_process_packets(struct sc_recorder *recorder) {
 
     int ret = av_write_trailer(recorder->ctx);
     if (ret < 0) {
-        LOGE("Failed to write trailer to %s", recorder->filename);
+        LOGE("Failed to write trailer to %s: %s", recorder->filename,
+             av_err2str(ret));
         error = true;
     }
 
@@ -462,7 +465,13 @@ end:
 static bool
 sc_recorder_record(struct sc_recorder *recorder) {
     bool ok = sc_recorder_process_packets(recorder);
-    sc_recorder_close_output_file(recorder);
+    int ret = sc_recorder_close_output_file(recorder);
+    // avio_close() may repeat a previously reported write error.
+    if (ok && ret < 0) {
+        LOGE("Failed to close output file %s: %s", recorder->filename,
+             av_err2str(ret));
+        return false;
+    }
     return ok;
 }
 
@@ -496,7 +505,7 @@ run_recorder(void *data) {
 
     recorder->cbs->on_ended(recorder, success, recorder->cbs_userdata);
 
-    return 0;
+    return success ? 0 : 1;
 }
 
 static bool
@@ -859,9 +868,11 @@ sc_recorder_stop(struct sc_recorder *recorder) {
     sc_mutex_unlock(&recorder->mutex);
 }
 
-void
+bool
 sc_recorder_join(struct sc_recorder *recorder) {
-    sc_thread_join(&recorder->thread, NULL);
+    int status;
+    sc_thread_join(&recorder->thread, &status);
+    return status == 0;
 }
 
 void

@@ -752,9 +752,8 @@ Continuously resize the virtual display to match the window.
 
 .SH EXIT STATUS
 .B scrcpy
-will exit with code 0 on normal program termination. If an initial
-connection cannot be established, the exit code 1 will be returned. If the
-device disconnects while a session is active, exit code 2 will be returned.
+exits with code 0 on normal termination, 1 on error (including connection
+or recording failures), or 2 if the device disconnects during a session.
 
 .SH SHORTCUTS
 
