@@ -147,7 +147,7 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
             // If control and autosync are enabled, synchronize Android clipboard to the computer automatically
             if (clipboardManager != null) {
                 clipboardManager.addPrimaryClipChangedListener(() -> {
-                    if (isSettingClipboard.get()) {
+                    if (isSettingClipboard.get() || WindowsIme.isInternalChange()) {
                         // This is a notification for the change we are currently applying, ignore it
                         return;
                     }
@@ -705,6 +705,18 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
     }
 
     private boolean setClipboard(String text, boolean paste, long sequence) {
+        // Sequence -1 requests a temporary paste without a clipboard ACK.
+        if (sequence == -1L && paste) {
+            if (displayId != 0 || !supportsInputEvents || Build.VERSION.SDK_INT < 24) {
+                return false;
+            }
+            isSettingClipboard.set(true);
+            try {
+                return WindowsIme.commit(text);
+            } finally {
+                isSettingClipboard.set(false);
+            }
+        }
         isSettingClipboard.set(true);
         boolean ok = Device.setClipboardText(text);
         isSettingClipboard.set(false);
