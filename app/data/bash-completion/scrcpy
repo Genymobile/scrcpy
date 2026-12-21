@@ -224,7 +224,6 @@ _scrcpy() {
         |--camera-id \
         |--camera-fps \
         |--camera-size \
-        |--camera-torch \
         |--camera-zoom \
         |--crop \
         |--display-id \
@@ -234,7 +233,6 @@ _scrcpy() {
         |--new-display \
         |-p|--port \
         |--push-target \
-        |--rotation \
         |--screen-off-timeout \
         |--start-app \
         |--time-limit \
@@ -247,7 +245,11 @@ _scrcpy() {
         |--video-codec-options \
         |--video-encoder \
         |--tcpip \
-        |--window-*)
+        |--window-title \
+        |--window-x \
+        |--window-y \
+        |--window-width \
+        |--window-height)
             # Option accepting an argument, but nothing to auto-complete
             return
             ;;
