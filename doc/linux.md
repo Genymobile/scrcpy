@@ -6,11 +6,11 @@
 
 Download a static build of the [latest release]:
 
- - [`scrcpy-linux-x86_64-v5.1.tar.gz`][direct-linux-x86_64] (x86_64)  
-   <sub>SHA-256: `2baf9aa7ce484f23fea9acde48dc9d339a271c04ba36df301a6741ffa96e769e`</sub>
+ - [`scrcpy-linux-x86_64-v5.2.tar.gz`][direct-linux-x86_64] (x86_64)  
+   <sub>SHA-256: `b5a13b73dd82d39dd2816b68e28c2f1ef8944d116b29b21b7f0ffd4cda174a9d`</sub>
 
 [latest release]: https://github.com/Genymobile/scrcpy/releases/latest
-[direct-linux-x86_64]: https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-linux-x86_64-v5.1.tar.gz
+[direct-linux-x86_64]: https://github.com/Genymobile/scrcpy/releases/download/v5.2/scrcpy-linux-x86_64-v5.2.tar.gz
 
 and extract it.
 

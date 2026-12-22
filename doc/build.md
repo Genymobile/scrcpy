@@ -237,10 +237,10 @@ install` must be run as root)._
 
 #### Option 2: Use prebuilt server
 
- - [`scrcpy-server-v5.1`][direct-scrcpy-server]  
-   <sub>SHA-256: `7adb82c9634e015df3b34d7eef44a2a0fde4cd2a5d302a886e438e47f15c1739`</sub>
+ - [`scrcpy-server-v5.2`][direct-scrcpy-server]  
+   <sub>SHA-256: `24c077cb675b72adfa759e9d46a561585201a999fba172e196de85c71aae7e56`</sub>
 
-[direct-scrcpy-server]: https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-server-v5.1
+[direct-scrcpy-server]: https://github.com/Genymobile/scrcpy/releases/download/v5.2/scrcpy-server-v5.2
 
 Download the prebuilt server somewhere, and specify its path during the Meson
 configuration:
