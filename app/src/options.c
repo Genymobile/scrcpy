@@ -89,6 +89,7 @@ const struct scrcpy_options scrcpy_options_default = {
     .key_inject_mode = SC_KEY_INJECT_MODE_MIXED,
     .window_aspect_ratio_lock = true,
     .window_borderless = false,
+    .navigation_bar = false,
     .mipmaps = true,
     .stay_awake = false,
     .force_adb_forward = false,
