@@ -1177,7 +1177,11 @@ end:
 #endif
 
     if (recorder_started) {
-        sc_recorder_join(&s->recorder);
+        // Finalization may fail after the event loop has stopped.
+        bool ok = sc_recorder_join(&s->recorder);
+        if (!ok && ret == SCRCPY_EXIT_SUCCESS) {
+            ret = SCRCPY_EXIT_FAILURE;
+        }
     }
     if (recorder_initialized) {
         sc_recorder_destroy(&s->recorder);
