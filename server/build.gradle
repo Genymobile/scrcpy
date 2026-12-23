@@ -25,6 +25,9 @@ android {
     lint {
         disable 'UseRequiresApi'
     }
+    // The server does not contain any Kotlin code, do not embed the Kotlin
+    // standard library
+    enableKotlin = false
 }
 
 dependencies {
