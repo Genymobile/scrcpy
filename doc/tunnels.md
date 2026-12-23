@@ -140,6 +140,16 @@ the connection is not fast enough.
 
 See the [video] and [audio] pages for more details.
 
+In addition, the server is pushed to the device on every start. To push it only
+once:
+
+```bash
+scrcpy --keep-server
+```
+
+The server is not removed from the device on exit, and it is reused on the next
+start with the same option (unless scrcpy has been updated).
+
 [constant bit rate]: https://developer.android.com/reference/android/media/MediaCodecInfo.EncoderCapabilities#BITRATE_MODE_CBR
 [video]: video.md
 [audio]: audio.md

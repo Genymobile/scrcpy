@@ -19,6 +19,11 @@
 
 #define SC_SERVER_PATH_DEFAULT PREFIX "/share/scrcpy/" SC_SERVER_FILENAME
 #define SC_DEVICE_SERVER_PATH "/data/local/tmp/scrcpy-server.jar"
+// With --keep-server, the path must depend on the version, because the existing
+// file is reused if it has the same modification date (and some packagers set
+// the same modification date for all files)
+#define SC_DEVICE_KEPT_SERVER_PATH \
+    "/data/local/tmp/scrcpy-server-v" SCRCPY_VERSION ".jar"
 
 #define SC_ADB_PORT_DEFAULT 5555
 #define SC_SOCKET_NAME_PREFIX "scrcpy_"
@@ -54,7 +59,7 @@ get_server_path(void) {
 }
 
 static bool
-push_server(struct sc_intr *intr, const char *serial) {
+push_server(struct sc_intr *intr, const char *serial, bool keep_server) {
     char *server_path = get_server_path();
     if (!server_path) {
         return false;
@@ -64,7 +69,15 @@ push_server(struct sc_intr *intr, const char *serial) {
         free(server_path);
         return false;
     }
-    bool ok = sc_adb_push(intr, serial, server_path, SC_DEVICE_SERVER_PATH, 0);
+
+    bool ok;
+    if (keep_server) {
+        ok = sc_adb_push_sync(intr, serial, server_path,
+                              SC_DEVICE_KEPT_SERVER_PATH, 0);
+    } else {
+        ok = sc_adb_push(intr, serial, server_path, SC_DEVICE_SERVER_PATH, 0);
+    }
+
     free(server_path);
     return ok;
 }
@@ -219,7 +232,8 @@ execute_server(struct sc_server *server,
     cmd[count++] = "-s";
     cmd[count++] = serial;
     cmd[count++] = "shell";
-    cmd[count++] = "CLASSPATH=" SC_DEVICE_SERVER_PATH;
+    cmd[count++] = params->keep_server ? "CLASSPATH=" SC_DEVICE_KEPT_SERVER_PATH
+                                       : "CLASSPATH=" SC_DEVICE_SERVER_PATH;
     cmd[count++] = "app_process";
 
 #ifdef SERVER_DEBUGGER
@@ -412,6 +426,9 @@ execute_server(struct sc_server *server,
     if (!params->cleanup) {
         // By default, cleanup is true
         ADD_PARAM("cleanup=false");
+    }
+    if (params->keep_server) {
+        ADD_PARAM("keep_server=true");
     }
     if (!params->power_on) {
         // By default, power_on is true
@@ -1059,7 +1076,7 @@ run_server(void *data) {
     assert(serial);
     LOGD("Device serial: %s", serial);
 
-    ok = push_server(&server->intr, serial);
+    ok = push_server(&server->intr, serial, params->keep_server);
     if (!ok) {
         goto error_connection_failed;
     }

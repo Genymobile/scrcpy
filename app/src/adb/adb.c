@@ -341,6 +341,18 @@ sc_adb_push(struct sc_intr *intr, const char *serial, const char *local,
 }
 
 bool
+sc_adb_push_sync(struct sc_intr *intr, const char *serial, const char *local,
+                 const char *remote, unsigned flags) {
+    assert(serial);
+    const char *const argv[] =
+        SC_ADB_COMMAND("-s", serial, "push", "--sync", local, remote);
+
+    sc_pid pid = sc_adb_execute(argv, flags);
+
+    return process_check_success_intr(intr, pid, "adb push --sync", flags);
+}
+
+bool
 sc_adb_install(struct sc_intr *intr, const char *serial, const char *local,
                unsigned flags) {
     assert(serial);
