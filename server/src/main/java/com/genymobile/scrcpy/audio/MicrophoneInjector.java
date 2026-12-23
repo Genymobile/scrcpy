@@ -51,7 +51,8 @@ public final class MicrophoneInjector implements AsyncProcessor {
     private static final int KEEP_ALIVE_MS = 100;
 
     private final LocalSocket socket;
-    private Injection injection;
+    private final PhoneCallMonitor phoneCallMonitor = new PhoneCallMonitor(this::restartInjection);
+    private volatile Injection injection;
 
     private Thread thread;
 
@@ -102,13 +103,37 @@ public final class MicrophoneInjector implements AsyncProcessor {
         return true;
     }
 
+    /**
+     * On some devices, the audio is injected into a phone call only if the injection is started during the call.
+     * <p>
+     * This method is not called from the injection thread: starting an injection may take more than one second, and the current one must be kept
+     * active in the meantime, otherwise the device microphone would be used.
+     */
+    private void restartInjection() {
+        Ln.d("Phone call started, restarting the microphone injection");
+        Injection previousInjection = injection;
+        try {
+            injection = new Injection();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Ln.w("Could not restart the microphone injection", e);
+            return;
+        }
+        previousInjection.stop();
+    }
+
     @Override
     public void start(TerminationListener listener) {
         thread = new Thread(() -> {
             boolean fatalError = false;
             try {
                 injection = new Injection();
-                forward();
+                phoneCallMonitor.start();
+                try {
+                    forward();
+                } finally {
+                    phoneCallMonitor.stop();
+                    phoneCallMonitor.join();
+                }
             } catch (Throwable t) {
                 Ln.e("Microphone injection error", t);
                 fatalError = true;
@@ -142,6 +167,7 @@ public final class MicrophoneInjector implements AsyncProcessor {
 
         private final AudioPolicy audioPolicy;
         private final AudioTrack track;
+        private boolean stopped;
 
         Injection() throws ReflectiveOperationException {
             AudioFormat format = new AudioFormat.Builder()
@@ -161,7 +187,12 @@ public final class MicrophoneInjector implements AsyncProcessor {
             }
         }
 
-        void write(byte[] samples) throws IOException {
+        synchronized void write(byte[] samples) throws IOException {
+            if (stopped) {
+                // Replaced by a new injection in the meantime
+                return;
+            }
+
             // The system may recreate the track internally (typically when a phone call starts), with its default buffer size
             track.setBufferSizeInFrames(BUFFER_MS * SAMPLES_PER_MS);
 
@@ -171,7 +202,8 @@ public final class MicrophoneInjector implements AsyncProcessor {
             }
         }
 
-        void stop() {
+        synchronized void stop() {
+            stopped = true;
             track.release();
             audioPolicy.unregister();
         }
