@@ -114,6 +114,7 @@ enum {
     OPT_HWDEC,
     OPT_VD_NAME,
     OPT_VD_DESKTOP_MODE,
+    OPT_KEEP_SERVER,
 };
 
 struct sc_option {
@@ -460,6 +461,14 @@ static const struct sc_option options[] = {
         .longopt_id = OPT_KEEP_ACTIVE,
         .longopt = "keep-active",
         .text = "Keep the screen on by simulating user activity.",
+    },
+    {
+        .longopt_id = OPT_KEEP_SERVER,
+        .longopt = "keep-server",
+        .text = "Do not remove the server binary from the device on exit, so "
+                "that it is not pushed again on the next start (with the same "
+                "option).\n"
+                "This makes scrcpy start faster over a slow connection.",
     },
     {
         .longopt_id = OPT_KEYBOARD,
@@ -2823,6 +2832,9 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
                 break;
             case OPT_NO_CLEANUP:
                 opts->cleanup = false;
+                break;
+            case OPT_KEEP_SERVER:
+                opts->keep_server = true;
                 break;
             case OPT_NO_POWER_ON:
                 opts->power_on = false;
