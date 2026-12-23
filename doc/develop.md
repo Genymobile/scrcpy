@@ -319,14 +319,16 @@ adb forward tcp:27183 localabstract:scrcpy_<SCID>
 (`<SCID>` is a 31-bit random number, so that it does not fail when several
 scrcpy instances start "at the same time" for the same device.)
 
-Then, up to 3 sockets are opened, in that order:
+Then, up to 4 sockets are opened, in that order:
  - a _video_ socket
  - an _audio_ socket
  - a _control_ socket
+ - a _microphone_ socket
 
-Each one may be disabled (respectively by `--no-video`, `--no-audio` and
-`--no-control`, directly or indirectly). For example, if `--no-audio` is set,
-then the _video_ socket is opened first, then the _control_ socket.
+The first three may be disabled (respectively by `--no-video`, `--no-audio` and
+`--no-control`, directly or indirectly), and the last one is only opened if
+`--forward-microphone` is set. For example, if `--no-audio` is set, then the
+_video_ socket is opened first, then the _control_ socket.
 
 On the _first_ socket opened (whichever it is), if the tunnel is _forward_, then
 a [dummy byte] is sent from the device to the client. This allows to detect a
@@ -438,6 +440,12 @@ The only documentation for this protocol is the set of unit tests on both sides:
    | [deserialization](https://github.com/Genymobile/scrcpy/blob/master/server/src/test/java/com/genymobile/scrcpy/control/ControlMessageReaderTest.java)
  - `DeviceMessage` (from device to client) [serialization](https://github.com/Genymobile/scrcpy/blob/master/server/src/test/java/com/genymobile/scrcpy/control/DeviceMessageWriterTest.java)
    | [deserialization](https://github.com/Genymobile/scrcpy/blob/master/app/tests/test_device_msg_deserialize.c)
+
+
+### Microphone
+
+On the _microphone_ socket, the client sends raw audio samples (48kHz, mono,
+16-bit little-endian), without any header.
 
 
 ## Standalone server

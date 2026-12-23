@@ -302,6 +302,9 @@ execute_server(struct sc_server *server,
     if (params->audio_dup) {
         ADD_PARAM("audio_dup=true");
     }
+    if (params->microphone) {
+        ADD_PARAM("microphone=true");
+    }
     if (params->max_size) {
         ADD_PARAM("max_size=%" PRIu16, params->max_size);
     }
@@ -585,6 +588,7 @@ sc_server_init(struct sc_server *server, const struct sc_server_params *params,
     server->video_socket = SC_SOCKET_NONE;
     server->audio_socket = SC_SOCKET_NONE;
     server->control_socket = SC_SOCKET_NONE;
+    server->microphone_socket = SC_SOCKET_NONE;
 
     sc_adb_tunnel_init(&server->tunnel);
 
@@ -628,10 +632,12 @@ sc_server_connect_to(struct sc_server *server, struct sc_server_info *info) {
     bool video = server->params.video;
     bool audio = server->params.audio;
     bool control = server->params.control;
+    bool microphone = server->params.microphone;
 
     sc_socket video_socket = SC_SOCKET_NONE;
     sc_socket audio_socket = SC_SOCKET_NONE;
     sc_socket control_socket = SC_SOCKET_NONE;
+    sc_socket microphone_socket = SC_SOCKET_NONE;
     if (!tunnel->forward) {
         if (video) {
             video_socket =
@@ -653,6 +659,14 @@ sc_server_connect_to(struct sc_server *server, struct sc_server_info *info) {
             control_socket =
                 net_accept_intr(&server->intr, tunnel->server_socket);
             if (control_socket == SC_SOCKET_NONE) {
+                goto fail;
+            }
+        }
+
+        if (microphone) {
+            microphone_socket =
+                net_accept_intr(&server->intr, tunnel->server_socket);
+            if (microphone_socket == SC_SOCKET_NONE) {
                 goto fail;
             }
         }
@@ -710,13 +724,34 @@ sc_server_connect_to(struct sc_server *server, struct sc_server_info *info) {
                 }
             }
         }
+
+        if (microphone) {
+            if (!video && !audio && !control) {
+                microphone_socket = first_socket;
+            } else {
+                microphone_socket = net_socket();
+                if (microphone_socket == SC_SOCKET_NONE) {
+                    goto fail;
+                }
+                bool ok = net_connect_intr(&server->intr, microphone_socket,
+                                           tunnel_host, tunnel_port);
+                if (!ok) {
+                    goto fail;
+                }
+            }
+        }
     }
 
+    // Disable Nagle's algorithm for the control and microphone sockets
+    // (it only impacts the sending side, so it is useless to set it for the
+    // other sockets)
     if (control_socket != SC_SOCKET_NONE) {
-        // Disable Nagle's algorithm for the control socket
-        // (it only impacts the sending side, so it is useless to set it
-        // for the other sockets)
         bool ok = net_set_tcp_nodelay(control_socket, true);
+        (void) ok; // error already logged
+    }
+
+    if (microphone_socket != SC_SOCKET_NONE) {
+        bool ok = net_set_tcp_nodelay(microphone_socket, true);
         (void) ok; // error already logged
     }
 
@@ -726,7 +761,8 @@ sc_server_connect_to(struct sc_server *server, struct sc_server_info *info) {
 
     sc_socket first_socket = video ? video_socket
                            : audio ? audio_socket
-                                   : control_socket;
+                           : control ? control_socket
+                                     : microphone_socket;
 
     // The sockets will be closed on stop if device_read_info() fails
     bool ok = device_read_info(&server->intr, first_socket, info);
@@ -737,10 +773,12 @@ sc_server_connect_to(struct sc_server *server, struct sc_server_info *info) {
     assert(!video || video_socket != SC_SOCKET_NONE);
     assert(!audio || audio_socket != SC_SOCKET_NONE);
     assert(!control || control_socket != SC_SOCKET_NONE);
+    assert(!microphone || microphone_socket != SC_SOCKET_NONE);
 
     server->video_socket = video_socket;
     server->audio_socket = audio_socket;
     server->control_socket = control_socket;
+    server->microphone_socket = microphone_socket;
 
     return true;
 
@@ -760,6 +798,12 @@ fail:
     if (control_socket != SC_SOCKET_NONE) {
         if (!net_close(control_socket)) {
             LOGW("Could not close control socket");
+        }
+    }
+
+    if (microphone_socket != SC_SOCKET_NONE) {
+        if (!net_close(microphone_socket)) {
+            LOGW("Could not close microphone socket");
         }
     }
 
@@ -1159,6 +1203,11 @@ run_server(void *data) {
         net_interrupt(server->control_socket);
     }
 
+    if (server->microphone_socket != SC_SOCKET_NONE) {
+        // There is a microphone_socket only if --forward-microphone is set
+        net_interrupt(server->microphone_socket);
+    }
+
     // Give some delay for the server to terminate properly
 #define WATCHDOG_DELAY SC_TICK_FROM_SEC(1)
     sc_tick deadline = sc_tick_now() + WATCHDOG_DELAY;
@@ -1226,6 +1275,9 @@ sc_server_destroy(struct sc_server *server) {
     }
     if (server->control_socket != SC_SOCKET_NONE) {
         net_close(server->control_socket);
+    }
+    if (server->microphone_socket != SC_SOCKET_NONE) {
+        net_close(server->microphone_socket);
     }
 
     free(server->serial);
