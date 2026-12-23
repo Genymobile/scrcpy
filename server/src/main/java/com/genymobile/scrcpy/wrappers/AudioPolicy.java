@@ -11,6 +11,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
+import android.media.AudioTrack;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -104,6 +105,25 @@ public final class AudioPolicy {
         return new AudioPolicy("MIX_ROLE_PLAYERS", "RULE_MATCH_ATTRIBUTE_USAGE", attributesList, captureVoiceCommunication, format, routeFlagName);
     }
 
+    /**
+     * Create an audio policy to replace the audio recorded by all apps.
+     *
+     * @param capturePresets the audio sources to replace ({@code MediaRecorder.AudioSource.*})
+     * @param format the audio format
+     */
+    public static AudioPolicy createRecordInjection(List<Integer> capturePresets, AudioFormat format) throws ReflectiveOperationException {
+        Method setCapturePresetMethod = AudioAttributes.Builder.class.getMethod("setCapturePreset", int.class);
+        List<AudioAttributes> attributesList = new ArrayList<>();
+        for (int capturePreset : capturePresets) {
+            AudioAttributes.Builder builder = new AudioAttributes.Builder();
+            // builder.setCapturePreset(capturePreset);
+            setCapturePresetMethod.invoke(builder, capturePreset);
+            attributesList.add(builder.build());
+        }
+
+        return new AudioPolicy("MIX_ROLE_INJECTOR", "RULE_MATCH_ATTRIBUTE_CAPTURE_PRESET", attributesList, false, format, "ROUTE_FLAG_LOOP_BACK");
+    }
+
     public void register() throws ReflectiveOperationException {
         // AudioManager.registerAudioPolicyStatic(audioPolicy);
         Method method = AudioManager.class.getDeclaredMethod("registerAudioPolicyStatic", audioPolicyClass);
@@ -131,5 +151,13 @@ public final class AudioPolicy {
     public AudioRecord createAudioRecordSink() throws ReflectiveOperationException {
         // return audioPolicy.createAudioRecordSink(audioMix);
         return (AudioRecord) audioPolicyClass.getMethod("createAudioRecordSink", audioMixClass).invoke(audioPolicy, audioMix);
+    }
+
+    /**
+     * Create an {@link AudioTrack} to write the injected audio (the policy must be registered).
+     */
+    public AudioTrack createAudioTrackSource() throws ReflectiveOperationException {
+        // return audioPolicy.createAudioTrackSource(audioMix);
+        return (AudioTrack) audioPolicyClass.getMethod("createAudioTrackSource", audioMixClass).invoke(audioPolicy, audioMix);
     }
 }
