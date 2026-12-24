@@ -142,7 +142,7 @@ show_adb_err_msg(enum sc_process_result err, const char *const argv[]) {
         case SC_PROCESS_ERROR_MISSING_BINARY:
             argv_to_string(argv, buf, MAX_COMMAND_STRING_LEN);
             LOGE("Command not found: %s", buf);
-            LOGE("(make 'adb' accessible from your PATH or define its full"
+            LOGE("(make 'adb' accessible from your PATH or define its full "
                  "path in the ADB environment variable)");
             show_adb_installation_msg();
             break;
