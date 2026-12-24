@@ -424,7 +424,7 @@ static const struct sc_option options[] = {
                 "\"disabled\" does not send gamepad inputs to the device.\n"
                 "\"uhid\" simulates physical HID gamepads using the Linux UHID "
                 "kernel module on the device.\n"
-                "\"aoa\" simulates physical gamepads using the AOAv2 protocol."
+                "\"aoa\" simulates physical gamepads using the AOAv2 protocol. "
                 "It may only work over USB.\n"
                 "Also see --keyboard and --mouse.",
     },
@@ -565,7 +565,7 @@ static const struct sc_option options[] = {
                 "Possible values are \"disabled\", \"sdk\", \"uhid\" and "
                 "\"aoa\".\n"
                 "\"disabled\" does not send mouse inputs to the device.\n"
-                "\"sdk\" uses the Android system API to deliver mouse events"
+                "\"sdk\" uses the Android system API to deliver mouse events "
                 "to applications.\n"
                 "\"uhid\" simulates a physical HID mouse using the Linux UHID "
                 "kernel module on the device.\n"
@@ -739,7 +739,7 @@ static const struct sc_option options[] = {
                 "mirroring is disabled.\n"
                 "LAlt, LSuper or RSuper toggle the mouse capture mode, to give "
                 "control of the mouse back to the computer.\n"
-                "Keyboard and mouse may be disabled separately using"
+                "Keyboard and mouse may be disabled separately using "
                 "--keyboard=disabled and --mouse=disabled.\n"
                 "It may only work over USB.\n"
                 "See --keyboard, --mouse and --gamepad.",
@@ -3581,7 +3581,7 @@ validate_args(struct scrcpy_cli_args *args) {
                 || opts->mouse_input_mode == SC_MOUSE_INPUT_MODE_AOA)) {
         LOGE("On Windows, it is not possible to open a USB device already open "
              "by another process (like adb).");
-        LOGE("Therefore, --keyboard=aoa and --mouse=aoa may only work in OTG"
+        LOGE("Therefore, --keyboard=aoa and --mouse=aoa may only work in OTG "
              "mode (--otg).");
         return false;
     }
