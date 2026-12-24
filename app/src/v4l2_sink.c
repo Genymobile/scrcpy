@@ -30,7 +30,9 @@ static bool
 write_header(struct sc_v4l2_sink *vs, const AVPacket *packet) {
     AVStream *ostream = vs->format_ctx->streams[0];
 
-    uint8_t *extradata = av_malloc(packet->size * sizeof(uint8_t));
+    // FFmpeg may read beyond the end, so it requires zeroed padding bytes
+    uint8_t *extradata =
+        av_mallocz(packet->size + AV_INPUT_BUFFER_PADDING_SIZE);
     if (!extradata) {
         LOG_OOM();
         return false;

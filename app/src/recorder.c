@@ -79,7 +79,9 @@ sc_recorder_get_format_name(enum sc_record_format format) {
 
 static bool
 sc_recorder_set_extradata(AVStream *ostream, const AVPacket *packet) {
-    uint8_t *extradata = av_malloc(packet->size * sizeof(uint8_t));
+    // FFmpeg may read beyond the end, so it requires zeroed padding bytes
+    uint8_t *extradata =
+        av_mallocz(packet->size + AV_INPUT_BUFFER_PADDING_SIZE);
     if (!extradata) {
         LOG_OOM();
         return false;
