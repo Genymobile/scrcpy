@@ -11,6 +11,7 @@
 
 #include "util/log.h"
 #include "util/str.h"
+#include "util/tick.h"
 
 /** Downcast packet sinks to recorder */
 #define DOWNCAST_VIDEO(SINK) \
@@ -295,6 +296,7 @@ sc_recorder_process_packets(struct sc_recorder *recorder) {
     // We can write a video packet only once we received the next one so that
     // we can set its duration (next_pts - current_pts)
     AVPacket *video_pkt_previous = NULL;
+    sc_tick video_pkt_previous_date = 0;
 
     bool error = false;
 
@@ -408,6 +410,7 @@ sc_recorder_process_packets(struct sc_recorder *recorder) {
             }
 
             video_pkt_previous = video_pkt;
+            video_pkt_previous_date = sc_tick_now();
             video_pkt = NULL;
         }
 
@@ -429,8 +432,10 @@ sc_recorder_process_packets(struct sc_recorder *recorder) {
 
     // Write the last video packet
     if (video_pkt_previous) {
-        // assign an arbitrary duration to the last packet
-        video_pkt_previous->duration = 100000;
+        // there is no next packet to compute its duration: the last frame was
+        // displayed until the end of the recording (assign at least 100ms)
+        sc_tick elapsed = sc_tick_now() - video_pkt_previous_date;
+        video_pkt_previous->duration = MAX(SC_TICK_TO_US(elapsed), 100000);
         bool ok = sc_recorder_write_video(recorder, video_pkt_previous);
         if (!ok) {
             // failing to write the last frame is not very serious, no
