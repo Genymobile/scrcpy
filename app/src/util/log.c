@@ -129,6 +129,7 @@ sc_av_log_callback(void *avcl, int level, const char *fmt, va_list vl) {
 }
 
 static const char *const sc_sdl_log_priority_names[SDL_LOG_PRIORITY_COUNT] = {
+    [SDL_LOG_PRIORITY_TRACE] = "TRACE",
     [SDL_LOG_PRIORITY_VERBOSE] = "VERBOSE",
     [SDL_LOG_PRIORITY_DEBUG] = "DEBUG",
     [SDL_LOG_PRIORITY_INFO] = "INFO",
