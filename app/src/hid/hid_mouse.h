@@ -9,6 +9,8 @@
 #define SC_HID_ID_MOUSE 2
 
 struct sc_hid_mouse {
+    float residual_xrel;
+    float residual_yrel;
     float residual_hscroll;
     float residual_vscroll;
 };
@@ -21,8 +23,9 @@ sc_hid_mouse_generate_open(struct sc_hid_open *hid_open);
 void
 sc_hid_mouse_generate_close(struct sc_hid_close *hid_close);
 
-void
-sc_hid_mouse_generate_input_from_motion(struct sc_hid_input *hid_input,
+bool
+sc_hid_mouse_generate_input_from_motion(struct sc_hid_mouse *hid,
+                                        struct sc_hid_input *hid_input,
                                     const struct sc_mouse_motion_event *event);
 
 void

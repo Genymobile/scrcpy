@@ -168,6 +168,8 @@ sc_hid_buttons_from_buttons_state(uint8_t buttons_state) {
 
 void
 sc_hid_mouse_init(struct sc_hid_mouse *hid) {
+    hid->residual_xrel = 0;
+    hid->residual_yrel = 0;
     hid->residual_hscroll = 0;
     hid->residual_vscroll = 0;
 }
@@ -180,17 +182,29 @@ consume_event_integer(float *residual) {
     return consume;
 }
 
-void
-sc_hid_mouse_generate_input_from_motion(struct sc_hid_input *hid_input,
+bool
+sc_hid_mouse_generate_input_from_motion(struct sc_hid_mouse *hid,
+                                        struct sc_hid_input *hid_input,
                                     const struct sc_mouse_motion_event *event) {
     sc_hid_mouse_input_init(hid_input);
 
+    hid->residual_xrel += event->xrel;
+    hid->residual_yrel += event->yrel;
+    int8_t xrel = consume_event_integer(&hid->residual_xrel);
+    int8_t yrel = consume_event_integer(&hid->residual_yrel);
+
+    if (!xrel && !yrel) {
+        // Not enough motion to inject a motion event
+        return false;
+    }
+
     uint8_t *data = hid_input->data;
     data[0] = sc_hid_buttons_from_buttons_state(event->buttons_state);
-    data[1] = CLAMP(event->xrel, -127, 127);
-    data[2] = CLAMP(event->yrel, -127, 127);
+    data[1] = xrel;
+    data[2] = yrel;
     data[3] = 0; // no vertical scrolling
     data[4] = 0; // no horizontal scrolling
+    return true;
 }
 
 void
