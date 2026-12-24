@@ -310,6 +310,10 @@ if get_option('buildtype') == 'debug'
             'tests/test_device_msg_deserialize.c',
             'src/device_msg.c',
         ]],
+        ['test_hid_mouse', [
+            'tests/test_hid_mouse.c',
+            'src/hid/hid_mouse.c',
+        ]],
         ['test_orientation', [
             'tests/test_orientation.c',
             'src/options.c',
