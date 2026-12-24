@@ -21,6 +21,9 @@ static void assert_input(const struct sc_hid_input *hid_input,
 }
 
 static void test_motion(void) {
+    struct sc_hid_mouse mouse;
+    sc_hid_mouse_init(&mouse);
+
     struct sc_mouse_motion_event event = {
         .xrel = 12,
         .yrel = -300,
@@ -28,9 +31,56 @@ static void test_motion(void) {
     };
 
     struct sc_hid_input hid_input;
-    sc_hid_mouse_generate_input_from_motion(&hid_input, &event);
+    bool ok = sc_hid_mouse_generate_input_from_motion(&mouse, &hid_input,
+                                                      &event);
+    assert(ok);
 
     const uint8_t expected[] = {HID_BUTTON_LEFT, 12, (uint8_t) -127, 0, 0};
+    assert_input(&hid_input, expected);
+}
+
+static void test_motion_residual(void) {
+    struct sc_hid_mouse mouse;
+    sc_hid_mouse_init(&mouse);
+
+    struct sc_mouse_motion_event event = {
+        .xrel = 0.5f,
+        .yrel = -1.25f,
+    };
+
+    int x = 0;
+    int y = 0;
+    for (int i = 0; i < 8; ++i) {
+        struct sc_hid_input hid_input;
+        bool ok = sc_hid_mouse_generate_input_from_motion(&mouse, &hid_input,
+                                                          &event);
+        assert(ok);
+        x += (int8_t) hid_input.data[1];
+        y += (int8_t) hid_input.data[2];
+    }
+
+    // The fractional parts must not be lost
+    assert(x == 4);
+    assert(y == -10);
+}
+
+static void test_motion_not_enough(void) {
+    struct sc_hid_mouse mouse;
+    sc_hid_mouse_init(&mouse);
+
+    struct sc_mouse_motion_event event = {
+        .xrel = 0.5f,
+    };
+
+    struct sc_hid_input hid_input;
+    bool ok = sc_hid_mouse_generate_input_from_motion(&mouse, &hid_input,
+                                                      &event);
+    assert(!ok);
+
+    ok = sc_hid_mouse_generate_input_from_motion(&mouse, &hid_input, &event);
+    assert(ok);
+
+    const uint8_t expected[] = {0, 1, 0, 0, 0};
     assert_input(&hid_input, expected);
 }
 
@@ -112,6 +162,8 @@ int main(int argc, char *argv[]) {
     (void) argv;
 
     test_motion();
+    test_motion_residual();
+    test_motion_not_enough();
     test_click();
     test_scroll();
     test_scroll_with_button_pressed();

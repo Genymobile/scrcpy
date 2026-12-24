@@ -168,21 +168,43 @@ sc_hid_buttons_from_buttons_state(uint8_t buttons_state) {
 
 void
 sc_hid_mouse_init(struct sc_hid_mouse *hid) {
+    hid->residual_xrel = 0;
+    hid->residual_yrel = 0;
     hid->residual_hscroll = 0;
     hid->residual_vscroll = 0;
 }
 
-void
-sc_hid_mouse_generate_input_from_motion(struct sc_hid_input *hid_input,
+static int8_t
+consume_integer(float *residual) {
+    float value = CLAMP(*residual, -127, 127);
+    int8_t consume = value; // truncate towards 0
+    *residual = value - consume;
+    return consume;
+}
+
+bool
+sc_hid_mouse_generate_input_from_motion(struct sc_hid_mouse *hid,
+                                        struct sc_hid_input *hid_input,
                                     const struct sc_mouse_motion_event *event) {
     sc_hid_mouse_input_init(hid_input);
 
+    hid->residual_xrel += event->xrel;
+    hid->residual_yrel += event->yrel;
+    int8_t xrel = consume_integer(&hid->residual_xrel);
+    int8_t yrel = consume_integer(&hid->residual_yrel);
+
+    if (!xrel && !yrel) {
+        // Not enough motion to inject a motion event
+        return false;
+    }
+
     uint8_t *data = hid_input->data;
     data[0] = sc_hid_buttons_from_buttons_state(event->buttons_state);
-    data[1] = CLAMP(event->xrel, -127, 127);
-    data[2] = CLAMP(event->yrel, -127, 127);
+    data[1] = xrel;
+    data[2] = yrel;
     data[3] = 0; // no vertical scrolling
     data[4] = 0; // no horizontal scrolling
+    return true;
 }
 
 void
@@ -198,15 +220,6 @@ sc_hid_mouse_generate_input_from_click(struct sc_hid_input *hid_input,
     data[4] = 0; // no horizontal scrolling
 }
 
-static int8_t
-consume_scroll_integer(float *scroll) {
-    float value = CLAMP(*scroll, -127, 127);
-    int8_t consume = value; // truncate towards 0
-    float residual = value - consume;
-    *scroll = residual;
-    return consume;
-}
-
 bool
 sc_hid_mouse_generate_input_from_scroll(struct sc_hid_mouse *hid,
                                         struct sc_hid_input *hid_input,
@@ -215,8 +228,8 @@ sc_hid_mouse_generate_input_from_scroll(struct sc_hid_mouse *hid,
 
     hid->residual_hscroll += event->hscroll;
     hid->residual_vscroll += event->vscroll;
-    int8_t hscroll = consume_scroll_integer(&hid->residual_hscroll);
-    int8_t vscroll = consume_scroll_integer(&hid->residual_vscroll);
+    int8_t hscroll = consume_integer(&hid->residual_hscroll);
+    int8_t vscroll = consume_integer(&hid->residual_vscroll);
 
     if (!hscroll && !vscroll) {
         // Not enough scrolling to inject a scroll event
