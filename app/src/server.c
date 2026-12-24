@@ -1080,6 +1080,11 @@ run_server(void *data) {
             }
             goto error_connection_failed;
         }
+
+        // Must be called before on_connected(), otherwise the main thread could
+        // stop the server and interrupt "adb kill-server"
+        sc_server_kill_adb_if_requested(server);
+
         // Wake up await_for_server()
         server->cbs->on_connected(server, server->cbs_userdata);
         return 0;
