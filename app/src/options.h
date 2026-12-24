@@ -353,6 +353,7 @@ struct scrcpy_options {
     bool video;
     bool audio;
     bool require_audio;
+    bool forward_microphone;
     bool kill_adb_on_close;
     bool camera_high_speed;
 #define SC_OPTION_LIST_ENCODERS 0x1

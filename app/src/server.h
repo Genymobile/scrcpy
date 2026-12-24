@@ -57,6 +57,7 @@ struct sc_server_params {
     bool video;
     bool audio;
     bool audio_dup;
+    bool microphone;
     bool show_touches;
     bool stay_awake;
     bool force_adb_forward;
@@ -100,6 +101,7 @@ struct sc_server {
     sc_socket video_socket;
     sc_socket audio_socket;
     sc_socket control_socket;
+    sc_socket microphone_socket;
 
     const struct sc_server_callbacks *cbs;
     void *cbs_userdata;

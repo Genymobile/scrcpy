@@ -7,6 +7,7 @@ import com.genymobile.scrcpy.audio.AudioEncoder;
 import com.genymobile.scrcpy.audio.AudioPlaybackCapture;
 import com.genymobile.scrcpy.audio.AudioRawRecorder;
 import com.genymobile.scrcpy.audio.AudioSource;
+import com.genymobile.scrcpy.audio.MicrophoneInjector;
 import com.genymobile.scrcpy.control.ControlChannel;
 import com.genymobile.scrcpy.control.Controller;
 import com.genymobile.scrcpy.device.DesktopConnection;
@@ -74,6 +75,11 @@ public final class Server {
             throw new ConfigurationException("Camera mirroring is not supported");
         }
 
+        if (Build.VERSION.SDK_INT < AndroidVersions.API_33_ANDROID_13 && options.getMicrophone()) {
+            Ln.e("Microphone forwarding is not supported before Android 13");
+            throw new ConfigurationException("Microphone forwarding is not supported");
+        }
+
         if (Build.VERSION.SDK_INT < AndroidVersions.API_29_ANDROID_10) {
             if (options.getNewDisplay() != null) {
                 Ln.e("New virtual display is not supported before Android 10");
@@ -96,13 +102,14 @@ public final class Server {
         boolean control = options.getControl();
         boolean video = options.getVideo();
         boolean audio = options.getAudio();
+        boolean microphone = options.getMicrophone();
         boolean sendDummyByte = options.getSendDummyByte();
 
         Workarounds.apply();
 
         List<AsyncProcessor> asyncProcessors = new ArrayList<>();
 
-        DesktopConnection connection = DesktopConnection.open(scid, tunnelForward, video, audio, control, sendDummyByte);
+        DesktopConnection connection = DesktopConnection.open(scid, tunnelForward, video, audio, control, microphone, sendDummyByte);
         try {
             if (options.getSendDeviceMeta()) {
                 connection.sendDeviceMeta(Device.getDeviceName());
@@ -157,6 +164,10 @@ public final class Server {
                 if (controller != null) {
                     controller.setSurfaceCapture(surfaceCapture);
                 }
+            }
+
+            if (microphone) {
+                asyncProcessors.add(new MicrophoneInjector(connection.getMicrophoneSocket()));
             }
 
             Completion completion = new Completion(asyncProcessors.size());

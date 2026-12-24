@@ -114,6 +114,7 @@ enum {
     OPT_HWDEC,
     OPT_VD_NAME,
     OPT_VD_DESKTOP_MODE,
+    OPT_FORWARD_MICROPHONE,
 };
 
 struct sc_option {
@@ -410,6 +411,15 @@ static const struct sc_option options[] = {
         .longopt = "force-adb-forward",
         .text = "Do not attempt to use \"adb reverse\" to connect to the "
                 "device.",
+    },
+    {
+        .longopt_id = OPT_FORWARD_MICROPHONE,
+        .longopt = "forward-microphone",
+        .text = "Forward the computer microphone to the device: the apps "
+                "recording the device microphone receive the computer "
+                "microphone instead.\n"
+                "The default audio input device of the computer is used.\n"
+                "Only available for Android 13 and above.",
     },
     {
         .shortopt = 'G',
@@ -2886,6 +2896,9 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
             case OPT_REQUIRE_AUDIO:
                 opts->require_audio = true;
                 break;
+            case OPT_FORWARD_MICROPHONE:
+                opts->forward_microphone = true;
+                break;
             case OPT_AUDIO_BUFFER:
                 if (!parse_buffering_time(optarg, &opts->audio_buffer)) {
                     return false;
@@ -3107,7 +3120,8 @@ validate_args(struct scrcpy_cli_args *args) {
         opts->audio = false;
     }
 
-    if (!opts->video && !opts->audio && !opts->control && !otg) {
+    if (!opts->video && !opts->audio && !opts->control
+            && !opts->forward_microphone && !otg) {
         LOGE("No video, no audio, no control, no OTG: nothing to do");
         return false;
     }
@@ -3621,6 +3635,10 @@ validate_args(struct scrcpy_cli_args *args) {
         }
         if (v4l2) {
             LOGE("OTG mode: could not sink to V4L2 device");
+            return false;
+        }
+        if (opts->forward_microphone) {
+            LOGE("OTG mode: could not forward microphone");
             return false;
         }
     }

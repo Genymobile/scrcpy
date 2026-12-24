@@ -16,6 +16,7 @@
 #include "file_pusher.h"
 #include "hwdec.h"
 #include "keyboard_sdk.h"
+#include "microphone.h"
 #include "mouse_sdk.h"
 #include "recorder.h"
 #include "screen.h"
@@ -69,6 +70,7 @@ struct scrcpy {
     struct sc_acksync acksync;
 #endif
     struct sc_uhid_devices uhid_devices;
+    struct sc_microphone microphone;
     union {
         struct sc_keyboard_sdk keyboard_sdk;
         struct sc_keyboard_uhid keyboard_uhid;
@@ -110,6 +112,9 @@ event_loop(struct scrcpy *s, bool has_screen) {
                 return SCRCPY_EXIT_FAILURE;
             case SC_EVENT_CONTROLLER_ERROR:
                 LOGE("Controller error");
+                return SCRCPY_EXIT_FAILURE;
+            case SC_EVENT_MICROPHONE_ERROR:
+                LOGE("Microphone error");
                 return SCRCPY_EXIT_FAILURE;
             case SC_EVENT_DECODER_ERROR:
                 LOGE("Decoder error");
@@ -230,6 +235,18 @@ sc_controller_on_ended(struct sc_controller *controller, bool error,
 
     if (error) {
         sc_push_event(SC_EVENT_CONTROLLER_ERROR);
+    } else {
+        sc_push_event(SC_EVENT_DEVICE_DISCONNECTED);
+    }
+}
+
+static void
+sc_microphone_on_ended(struct sc_microphone *mic, bool error, void *userdata) {
+    (void) mic;
+    (void) userdata;
+
+    if (error) {
+        sc_push_event(SC_EVENT_MICROPHONE_ERROR);
     } else {
         sc_push_event(SC_EVENT_DEVICE_DISCONNECTED);
     }
@@ -378,6 +395,8 @@ scrcpy(struct scrcpy_options *options) {
 #endif
     bool controller_initialized = false;
     bool controller_started = false;
+    bool microphone_initialized = false;
+    bool microphone_started = false;
     bool screen_initialized = false;
     bool timeout_initialized = false;
     bool timeout_started = false;
@@ -419,6 +438,7 @@ scrcpy(struct scrcpy_options *options) {
         .video = options->video,
         .audio = options->audio,
         .audio_dup = options->audio_dup,
+        .microphone = options->forward_microphone,
         .show_touches = options->show_touches,
         .stay_awake = options->stay_awake,
         .video_codec_options = options->video_codec_options,
@@ -501,7 +521,7 @@ scrcpy(struct scrcpy_options *options) {
         }
     }
 
-    if (options->audio_playback) {
+    if (options->audio_playback || options->forward_microphone) {
         if (!SDL_Init(SDL_INIT_AUDIO)) {
             LOGE("Could not initialize SDL audio: %s", SDL_GetError());
             goto end;
@@ -945,6 +965,25 @@ aoa_complete:
     }
 #endif
 
+    // Open the microphone before starting the audio demuxer, because it will open
+    // the audio output device from another thread
+    if (options->forward_microphone) {
+        static const struct sc_microphone_callbacks microphone_cbs = {
+            .on_ended = sc_microphone_on_ended,
+        };
+
+        if (!sc_microphone_init(&s->microphone, s->server.microphone_socket,
+                                &microphone_cbs, NULL)) {
+            goto end;
+        }
+        microphone_initialized = true;
+
+        if (!sc_microphone_start(&s->microphone)) {
+            goto end;
+        }
+        microphone_started = true;
+    }
+
     // Now that the header values have been consumed, the socket(s) will
     // receive the stream(s). Start the demuxer(s).
 
@@ -1037,6 +1076,9 @@ end:
 #endif
     if (controller_started) {
         sc_controller_stop(&s->controller);
+    }
+    if (microphone_started) {
+        sc_microphone_stop(&s->microphone);
     }
     if (file_pusher_initialized) {
         sc_file_pusher_stop(&s->file_pusher);
@@ -1167,6 +1209,13 @@ end:
     }
     if (controller_initialized) {
         sc_controller_destroy(&s->controller);
+    }
+
+    if (microphone_started) {
+        sc_microphone_join(&s->microphone);
+    }
+    if (microphone_initialized) {
+        sc_microphone_destroy(&s->microphone);
     }
 
 #ifdef HAVE_USB

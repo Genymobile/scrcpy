@@ -1,12 +1,17 @@
 package com.genymobile.scrcpy.audio;
 
 import com.genymobile.scrcpy.AndroidVersions;
+import com.genymobile.scrcpy.FakeContext;
 import com.genymobile.scrcpy.util.Ln;
 
 import android.annotation.TargetApi;
+import android.content.Context;
+import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioTimestamp;
 import android.media.MediaCodec;
+import android.media.MediaRecorder;
+import android.os.SystemClock;
 
 import java.nio.ByteBuffer;
 
@@ -29,6 +34,10 @@ public class AudioRecordReader {
     @TargetApi(AndroidVersions.API_24_ANDROID_7_0)
     public int read(ByteBuffer outDirectBuffer, MediaCodec.BufferInfo outBufferInfo) {
         int r = recorder.read(outDirectBuffer, AudioConfig.MAX_READ_SIZE);
+        while (r == AudioRecord.ERROR_DEAD_OBJECT && awaitPhoneCallEnd()) {
+            // The AudioRecord is restored automatically
+            r = recorder.read(outDirectBuffer, AudioConfig.MAX_READ_SIZE);
+        }
         if (r <= 0) {
             return r;
         }
@@ -63,5 +72,31 @@ public class AudioRecordReader {
 
         outBufferInfo.set(0, r, pts, 0);
         return r;
+    }
+
+    /**
+     * If the capture of the audio output has been interrupted by a phone call, wait for the end of the call.
+     * <p>
+     * While the client microphone is injected into a phone call, the system prevents capturing the audio output: it invalidates the AudioRecord as
+     * soon as it is started. Do not retry during the call, because every attempt interrupts the injected audio.
+     *
+     * @return {@code true} if the capture may be resumed
+     */
+    private boolean awaitPhoneCallEnd() {
+        if (recorder.getAudioSource() != MediaRecorder.AudioSource.REMOTE_SUBMIX) {
+            return false;
+        }
+
+        AudioManager audioManager = (AudioManager) FakeContext.get().getSystemService(Context.AUDIO_SERVICE);
+        if (audioManager.getMode() != AudioManager.MODE_IN_CALL) {
+            return false;
+        }
+
+        Ln.w("Audio output capture paused until the end of the phone call (use --audio-source=voice-call-downlink to capture the phone call)");
+        do {
+            SystemClock.sleep(500);
+        } while (audioManager.getMode() == AudioManager.MODE_IN_CALL && !Thread.currentThread().isInterrupted());
+
+        return true;
     }
 }
