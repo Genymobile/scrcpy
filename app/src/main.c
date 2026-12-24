@@ -2,7 +2,7 @@
 
 #include <stdbool.h>
 #include <stdio.h>
-#ifdef HAVE_CLIENT_AUDIO
+#if defined(HAVE_V4L2) || defined(HAVE_CLIENT_AUDIO)
 # include <libavdevice/avdevice.h>
 #endif
 #include <SDL3/SDL.h>
@@ -81,10 +81,11 @@ main_scrcpy(int argc, char *argv[]) {
         goto end;
     }
 
-#ifdef HAVE_CLIENT_AUDIO
-    //needed for capturing microphone and listing audio sources
+#if defined(HAVE_V4L2) || defined(HAVE_CLIENT_AUDIO)
     avdevice_register_all();
+#endif
 
+#ifdef HAVE_CLIENT_AUDIO
     if (args.list_audio_sources) {
         sc_microphone_list_audio_sources();
         ret = SCRCPY_EXIT_SUCCESS;
