@@ -43,11 +43,18 @@
 #endif
 #include "video_regulator.h"
 
+#ifdef _WIN32
+# include "windows_ime.h"
+#endif
+
 #define SC_BACKPRESSURE_THRESHOLD 8 // in-flight frames in video regulator
 
 struct scrcpy {
     struct sc_server server;
     struct sc_screen screen;
+#ifdef _WIN32
+    struct sc_windows_ime ime;
+#endif
     struct sc_audio_player audio_player;
     struct sc_demuxer video_demuxer;
     struct sc_demuxer audio_demuxer;
@@ -96,6 +103,11 @@ static enum scrcpy_exit_code
 event_loop(struct scrcpy *s, bool has_screen) {
     SDL_Event event;
     while (SDL_WaitEvent(&event)) {
+#ifdef _WIN32
+        if (s->ime.window && sc_windows_ime_handle(&s->ime, &s->screen, &event)) {
+            continue;
+        }
+#endif
         switch (event.type) {
             case SC_EVENT_DEVICE_DISCONNECTED:
                 LOGW("Device disconnected");
@@ -1014,7 +1026,18 @@ aoa_complete:
         }
     }
 
+#ifdef _WIN32
+    s->ime = (struct sc_windows_ime) {0};
+    if (options->window && options->video_playback && text_input
+            && options->video_source != SC_VIDEO_SOURCE_CAMERA
+            && !options->display_id && !options->new_display && !options->start_app) {
+        sc_windows_ime_init(&s->ime, s->screen.window);
+    }
+#endif
     ret = event_loop(s, options->window);
+#ifdef _WIN32
+    sc_windows_ime_destroy(&s->ime);
+#endif
 
     // Reject all new runnables, and execute the pending ones now
     // (they could access memory that will be cleaned up below)
