@@ -19,6 +19,18 @@ public final class FakeContext extends ContextWrapper {
     public static final String PACKAGE_NAME = "com.android.shell";
     public static final int ROOT_UID = 0; // Like android.os.Process.ROOT_UID, but before API 29
 
+    private static final class CurrentUserContext extends ContextWrapper {
+        CurrentUserContext(Context base) {
+            super(base);
+        }
+
+        @SuppressWarnings("unused")
+        // @Override (but super-class method not visible)
+        public int getUserId() {
+            return /* UserHandle.USER_CURRENT */ -2;
+        }
+    }
+
     private static final FakeContext INSTANCE = new FakeContext();
 
     public static FakeContext get() {
@@ -116,7 +128,9 @@ public final class FakeContext extends ContextWrapper {
             try {
                 Field field = service.getClass().getDeclaredField("mContext");
                 field.setAccessible(true);
-                field.set(service, this);
+                // Each Android user has its own clipboard, use the one of the current user
+                Context context = Context.CLIPBOARD_SERVICE.equals(name) ? new CurrentUserContext(this) : this;
+                field.set(service, context);
             } catch (ReflectiveOperationException e) {
                 throw new RuntimeException(e);
             }
