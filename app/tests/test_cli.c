@@ -184,6 +184,235 @@ static void test_parse_shortcut_mods(void) {
     assert(!ok);
 }
 
+static void test_parse_cleanup_skip_mask(void) {
+    uint8_t mask;
+    bool ok;
+
+    // Single name
+    ok = sc_parse_cleanup_skip_mask("screen-power", &mask);
+    assert(ok);
+    assert(mask == SC_CLEANUP_SKIP_SCREEN_POWER);
+
+    ok = sc_parse_cleanup_skip_mask("stay-awake", &mask);
+    assert(ok);
+    assert(mask == SC_CLEANUP_SKIP_STAY_AWAKE);
+
+    // Multiple names
+    ok = sc_parse_cleanup_skip_mask("screen-power,stay-awake", &mask);
+    assert(ok);
+    assert(mask == (SC_CLEANUP_SKIP_SCREEN_POWER | SC_CLEANUP_SKIP_STAY_AWAKE));
+
+    // All names
+    ok = sc_parse_cleanup_skip_mask(
+            "screen-power,stay-awake,show-touches,screen-off-timeout,"
+            "display-ime-policy,server-binary", &mask);
+    assert(ok);
+    assert(mask == (SC_CLEANUP_SKIP_SCREEN_POWER
+                  | SC_CLEANUP_SKIP_STAY_AWAKE
+                  | SC_CLEANUP_SKIP_SHOW_TOUCHES
+                  | SC_CLEANUP_SKIP_SCREEN_OFF_TIMEOUT
+                  | SC_CLEANUP_SKIP_DISPLAY_IME_POLICY
+                  | SC_CLEANUP_SKIP_SERVER_BINARY));
+
+    // Duplicate names are deterministic (same mask as the single name)
+    ok = sc_parse_cleanup_skip_mask("stay-awake,stay-awake", &mask);
+    assert(ok);
+    assert(mask == SC_CLEANUP_SKIP_STAY_AWAKE);
+
+    // Unknown name rejected
+    ok = sc_parse_cleanup_skip_mask("unknown", &mask);
+    assert(!ok);
+
+    ok = sc_parse_cleanup_skip_mask("screen-power,unknown", &mask);
+    assert(!ok);
+
+    // Empty value / empty entries rejected
+    ok = sc_parse_cleanup_skip_mask("", &mask);
+    assert(!ok);
+
+    ok = sc_parse_cleanup_skip_mask("stay-awake,", &mask);
+    assert(!ok);
+
+    ok = sc_parse_cleanup_skip_mask(",stay-awake", &mask);
+    assert(!ok);
+
+    ok = sc_parse_cleanup_skip_mask("stay-awake,,screen-power", &mask);
+    assert(!ok);
+
+    // Short aliases
+    ok = sc_parse_cleanup_skip_mask("S", &mask);
+    assert(ok);
+    assert(mask == SC_CLEANUP_SKIP_SCREEN_POWER);
+
+    ok = sc_parse_cleanup_skip_mask("w", &mask);
+    assert(ok);
+    assert(mask == SC_CLEANUP_SKIP_STAY_AWAKE);
+
+    ok = sc_parse_cleanup_skip_mask("t", &mask);
+    assert(ok);
+    assert(mask == SC_CLEANUP_SKIP_SHOW_TOUCHES);
+
+    // Concatenated short aliases
+    ok = sc_parse_cleanup_skip_mask("Sw", &mask);
+    assert(ok);
+    assert(mask == (SC_CLEANUP_SKIP_SCREEN_POWER | SC_CLEANUP_SKIP_STAY_AWAKE));
+
+    ok = sc_parse_cleanup_skip_mask("St", &mask);
+    assert(ok);
+    assert(mask == (SC_CLEANUP_SKIP_SCREEN_POWER | SC_CLEANUP_SKIP_SHOW_TOUCHES));
+
+    ok = sc_parse_cleanup_skip_mask("S,w,t", &mask);
+    assert(ok);
+    assert(mask == (SC_CLEANUP_SKIP_SCREEN_POWER
+                  | SC_CLEANUP_SKIP_STAY_AWAKE
+                  | SC_CLEANUP_SKIP_SHOW_TOUCHES));
+
+    // Mixed long names and short aliases
+    ok = sc_parse_cleanup_skip_mask("S,stay-awake", &mask);
+    assert(ok);
+    assert(mask == (SC_CLEANUP_SKIP_SCREEN_POWER | SC_CLEANUP_SKIP_STAY_AWAKE));
+
+    ok = sc_parse_cleanup_skip_mask("screen-power,w", &mask);
+    assert(ok);
+    assert(mask == (SC_CLEANUP_SKIP_SCREEN_POWER | SC_CLEANUP_SKIP_STAY_AWAKE));
+
+    ok = sc_parse_cleanup_skip_mask("server-binary,S", &mask);
+    assert(ok);
+    assert(mask == (SC_CLEANUP_SKIP_SERVER_BINARY
+                  | SC_CLEANUP_SKIP_SCREEN_POWER));
+
+    // Duplicate short aliases are deterministic
+    ok = sc_parse_cleanup_skip_mask("SS", &mask);
+    assert(ok);
+    assert(mask == SC_CLEANUP_SKIP_SCREEN_POWER);
+
+    ok = sc_parse_cleanup_skip_mask("S,S", &mask);
+    assert(ok);
+    assert(mask == SC_CLEANUP_SKIP_SCREEN_POWER);
+
+    // Short aliases are case-sensitive; an unknown character fails the item
+    ok = sc_parse_cleanup_skip_mask("s", &mask);
+    assert(!ok);
+
+    ok = sc_parse_cleanup_skip_mask("W", &mask);
+    assert(!ok);
+
+    ok = sc_parse_cleanup_skip_mask("T", &mask);
+    assert(!ok);
+
+    ok = sc_parse_cleanup_skip_mask("Sx", &mask);
+    assert(!ok);
+
+    ok = sc_parse_cleanup_skip_mask("Sw,s", &mask);
+    assert(!ok);
+}
+
+static void test_no_cleanup_bare(void) {
+    struct scrcpy_cli_args args = {
+        .opts = scrcpy_options_default,
+        .help = false,
+        .version = false,
+    };
+
+    char *argv[] = {"scrcpy", "--no-cleanup"};
+
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
+    assert(ok);
+
+    const struct scrcpy_options *opts = &args.opts;
+    // Bare --no-cleanup disables the whole cleanup, no individual skip
+    assert(!opts->cleanup);
+    assert(opts->cleanup_skip_mask == 0);
+}
+
+static void test_no_cleanup_selective(void) {
+    struct scrcpy_cli_args args = {
+        .opts = scrcpy_options_default,
+        .help = false,
+        .version = false,
+    };
+
+    char *argv[] = {"scrcpy", "--no-cleanup=screen-power,stay-awake"};
+
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
+    assert(ok);
+
+    const struct scrcpy_options *opts = &args.opts;
+    // Cleanup still runs, but the two operations are skipped
+    assert(opts->cleanup);
+    assert(opts->cleanup_skip_mask
+            == (SC_CLEANUP_SKIP_SCREEN_POWER | SC_CLEANUP_SKIP_STAY_AWAKE));
+}
+
+static void test_no_cleanup_short_aliases(void) {
+    struct scrcpy_cli_args args = {
+        .opts = scrcpy_options_default,
+        .help = false,
+        .version = false,
+    };
+
+    char *argv[] = {"scrcpy", "--no-cleanup=S,w"};
+
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
+    assert(ok);
+
+    const struct scrcpy_options *opts = &args.opts;
+    assert(opts->cleanup);
+    assert(opts->cleanup_skip_mask
+            == (SC_CLEANUP_SKIP_SCREEN_POWER | SC_CLEANUP_SKIP_STAY_AWAKE));
+}
+
+static void test_no_cleanup_does_not_consume_next_arg(void) {
+    struct scrcpy_cli_args args = {
+        .opts = scrcpy_options_default,
+        .help = false,
+        .version = false,
+    };
+
+    // The optional argument of --no-cleanup must not swallow the following
+    // option; bare --no-cleanup keeps its old meaning here.
+    char *argv[] = {"scrcpy", "--no-cleanup", "--no-control"};
+
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
+    assert(ok);
+
+    const struct scrcpy_options *opts = &args.opts;
+    assert(!opts->control);
+    assert(!opts->cleanup);
+    assert(opts->cleanup_skip_mask == 0);
+}
+
+static void test_no_cleanup_rejects_unknown(void) {
+    struct scrcpy_cli_args args = {
+        .opts = scrcpy_options_default,
+        .help = false,
+        .version = false,
+    };
+
+    char *argv[] = {"scrcpy", "--no-cleanup=foo"};
+
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
+    assert(!ok);
+}
+
+static void test_no_cleanup_rejects_invalid_list(void) {
+    struct scrcpy_cli_args args = {
+        .opts = scrcpy_options_default,
+    };
+    char *argv_empty_value[] = {"scrcpy", "--no-cleanup="};
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv_empty_value),
+                                    argv_empty_value);
+    assert(!ok);
+
+    struct scrcpy_cli_args args2 = {
+        .opts = scrcpy_options_default,
+    };
+    char *argv_empty_entry[] = {"scrcpy", "--no-cleanup=stay-awake,"};
+    ok = scrcpy_init_from_argv(&args2, ARRAY_LEN(argv_empty_entry),
+                               argv_empty_entry);
+    assert(!ok);
+}
+
 int main(int argc, char *argv[]) {
     (void) argc;
     (void) argv;
@@ -194,5 +423,12 @@ int main(int argc, char *argv[]) {
     test_options2();
     test_list_options();
     test_parse_shortcut_mods();
+    test_parse_cleanup_skip_mask();
+    test_no_cleanup_bare();
+    test_no_cleanup_selective();
+    test_no_cleanup_short_aliases();
+    test_no_cleanup_does_not_consume_next_arg();
+    test_no_cleanup_rejects_unknown();
+    test_no_cleanup_rejects_invalid_list();
     return 0;
 }

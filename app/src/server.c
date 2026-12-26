@@ -412,6 +412,8 @@ execute_server(struct sc_server *server,
     if (!params->cleanup) {
         // By default, cleanup is true
         ADD_PARAM("cleanup=false");
+    } else if (params->cleanup_skip_mask) {
+        ADD_PARAM("cleanup_skip_mask=%" PRIu8, params->cleanup_skip_mask);
     }
     if (!params->power_on) {
         // By default, power_on is true

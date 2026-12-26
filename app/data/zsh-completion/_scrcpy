@@ -5,6 +5,21 @@
 # desc: completion file for scrcpy (all OSes)
 #
 
+_scrcpy_cleanup_operations() {
+    local -a cleanup_names=(screen-power stay-awake show-touches \
+        screen-off-timeout display-ime-policy server-binary S w t)
+    if [[ $PREFIX == *,* ]]; then
+        # Complete the name after the last comma; the names before it stay in
+        # place, and already-selected names are not offered again
+        local selected_prefix="${PREFIX%,*},"
+        IPREFIX="${IPREFIX}${selected_prefix}"
+        PREFIX="${PREFIX##*,}"
+        local -a selected=( ${(s:,:)selected_prefix} )
+        cleanup_names=( ${cleanup_names:|selected} )
+    fi
+    compadd -qS , -- "${cleanup_names[@]}"
+}
+
 local arguments
 
 arguments=(
@@ -64,7 +79,7 @@ arguments=(
     '--new-display=[Create a new display]'
     '--no-audio[Disable audio forwarding]'
     '--no-audio-playback[Disable audio playback]'
-    '--no-cleanup[Disable device cleanup actions on exit]'
+    '--no-cleanup=-[Disable all cleanup on exit, or only the listed operations]::cleanup operation:_scrcpy_cleanup_operations'
     '--no-clipboard-autosync[Disable automatic clipboard synchronization]'
     '--no-downsize-on-error[Disable lowering definition on MediaCodec error]'
     '--no-key-repeat[Do not forward repeated key events when a key is held down]'

@@ -403,10 +403,29 @@ Disable audio forwarding.
 Disable audio playback on the computer.
 
 .TP
-.B \-\-no\-cleanup
+\fB\-\-no\-cleanup\fR[=[\fIscreen\-power,stay\-awake,show\-touches,screen\-off\-timeout,display\-ime\-policy,server\-binary\fR]]
 By default, scrcpy removes the server binary from the device and restores the device state (show touches, stay awake and power mode) on exit.
 
-This option disables this cleanup.
+Used without a value, this option disables all cleanup.
+
+Used with a comma-separated list of cleanup operation names, only the selected operations are skipped on exit, while all others still run:
+
+    \fIscreen\-power\fR: do not power on the screen (nor apply \fB\-\-power\-off\-on\-close\fR) on exit
+    \fIstay\-awake\fR: do not restore the original "stay on while plugged in" setting
+    \fIshow\-touches\fR: do not restore the original "show touches" setting
+    \fIscreen\-off\-timeout\fR: do not restore the original screen off timeout
+    \fIdisplay\-ime\-policy\fR: do not restore the original display IME policy
+    \fIserver\-binary\fR: do not remove the server binary from the device
+
+Short aliases \fIS\fR, \fIw\fR and \fIt\fR may be used for \fIscreen\-power\fR, \fIstay\-awake\fR and \fIshow\-touches\fR respectively (case-sensitive, and they may be concatenated, e.g. \fISw\fR).
+
+Examples:
+
+    \-\-no\-cleanup                    # disable all cleanup
+    \-\-no\-cleanup=stay\-awake         # skip stay-awake restoration only
+    \-\-no\-cleanup=Sw                 # same as screen-power,stay-awake
+    \-\-no\-cleanup=screen\-power,stay\-awake
+    \-\-no\-cleanup=server\-binary      # keep the server binary on the device
 
 .TP
 .B \-\-no\-clipboard\-autosync

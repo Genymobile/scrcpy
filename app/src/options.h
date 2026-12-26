@@ -132,6 +132,15 @@ enum sc_display_ime_policy {
     SC_DISPLAY_IME_POLICY_HIDE,
 };
 
+// Individual cleanup operations which may be skipped selectively by
+// --no-cleanup=<name,...>
+#define SC_CLEANUP_SKIP_SCREEN_POWER       (1 << 0)
+#define SC_CLEANUP_SKIP_STAY_AWAKE         (1 << 1)
+#define SC_CLEANUP_SKIP_SHOW_TOUCHES       (1 << 2)
+#define SC_CLEANUP_SKIP_SCREEN_OFF_TIMEOUT (1 << 3)
+#define SC_CLEANUP_SKIP_DISPLAY_IME_POLICY (1 << 4)
+#define SC_CLEANUP_SKIP_SERVER_BINARY      (1 << 5)
+
 static inline bool
 sc_orientation_is_mirror(enum sc_orientation orientation) {
     assert(!(orientation & ~7));
@@ -348,6 +357,8 @@ struct scrcpy_options {
     bool select_usb;
     bool select_tcpip;
     bool cleanup;
+    // Bit mask of SC_CLEANUP_SKIP_* operations to exclude from cleanup
+    uint8_t cleanup_skip_mask;
     bool start_fps_counter;
     bool power_on;
     bool video;
