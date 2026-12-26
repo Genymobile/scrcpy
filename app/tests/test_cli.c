@@ -3,6 +3,8 @@
 #include <assert.h>
 #include <string.h>
 
+#include <SDL3/SDL_stdinc.h>
+
 #include "cli.h"
 #include "options.h"
 
@@ -121,6 +123,28 @@ static void test_options2(void) {
     assert(opts->record_format == SC_RECORD_FORMAT_MP4);
 }
 
+static void test_record_timestamp(void) {
+    struct scrcpy_cli_args args = {.opts = scrcpy_options_default};
+    char *argv[] = {"scrcpy", "--record=clips/test.mp4", "--record-timestamp"};
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
+    assert(ok);
+    assert(args.opts.record_format == SC_RECORD_FORMAT_MP4);
+    const char *path = args.opts.record_filename;
+    assert(!strncmp(path, "clips/", 6));
+    const char *name = path + 6;
+    assert(strlen(name) == strlen("20261226-123456-789-test.mp4"));
+    assert(strspn(name, "0123456789") == 8);
+    assert(name[8] == '-' && strspn(name + 9, "0123456789") == 6);
+    assert(name[15] == '-' && strspn(name + 16, "0123456789") == 3);
+    assert(!strcmp(name + 19, "-test.mp4"));
+    SDL_free(args.timestamped_filename);
+
+    struct scrcpy_cli_args missing = {.opts = scrcpy_options_default};
+    char *bad[] = {"scrcpy", "--record-timestamp"};
+    ok = scrcpy_init_from_argv(&missing, ARRAY_LEN(bad), bad);
+    assert(!ok);
+}
+
 static void test_list_options(void) {
     struct scrcpy_cli_args args = {
         .opts = scrcpy_options_default,
@@ -192,6 +216,7 @@ int main(int argc, char *argv[]) {
     test_flag_help();
     test_options();
     test_options2();
+    test_record_timestamp();
     test_list_options();
     test_parse_shortcut_mods();
     return 0;

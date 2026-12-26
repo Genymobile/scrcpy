@@ -7,6 +7,13 @@ scrcpy --record=file.mp4
 scrcpy -r file.mkv
 ```
 
+To prefix each filename with the local date and time (including milliseconds):
+
+```bash
+scrcpy --record=clips/demo.mp4 --record-timestamp
+# e.g. clips/20261226-123456-789-demo.mp4
+```
+
 To record only the video:
 
 ```bash
