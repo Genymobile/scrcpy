@@ -445,6 +445,10 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
             assert displayId != Device.DISPLAY_ID_NONE;
             scheduleDisplayPowerOff(displayId);
         }
+        if (cleanUp != null && (metaState & KeyEvent.META_CAPS_LOCK_ON) != 0) {
+            // The IME must not be left in caps lock on exit
+            cleanUp.setRestoreCapsLock();
+        }
         return injectKeyEvent(action, keycode, repeat, metaState, Device.INJECT_MODE_ASYNC);
     }
 
