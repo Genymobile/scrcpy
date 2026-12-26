@@ -2,7 +2,7 @@ _scrcpy() {
     local cur prev words cword
     local opts="
         --always-on-top
-        --angle
+        --angle=
         --audio-bit-rate=
         --audio-buffer=
         --audio-codec=
@@ -103,6 +103,7 @@ _scrcpy() {
         --v4l2-sink=
         -v --version
         -V --verbosity=
+        --vd-desktop-mode
         --vd-enable-freeform
         --vd-name=
         --video-buffer=
@@ -212,7 +213,8 @@ _scrcpy() {
             COMPREPLY=($(compgen -W 'auto disabled vaapi d3d11va videotoolbox' -- "$cur"))
             return
             ;;
-        --audio-bit-rate \
+        --angle \
+        |--audio-bit-rate \
         |--audio-buffer \
         |-b|--video-bit-rate \
         |--audio-codec-options \
@@ -223,17 +225,18 @@ _scrcpy() {
         |--camera-id \
         |--camera-fps \
         |--camera-size \
-        |--camera-torch \
         |--camera-zoom \
         |--crop \
         |--display-id \
         |--max-fps \
         |-m|--max-size \
+        |--mouse-bind \
         |--new-display \
         |-p|--port \
         |--push-target \
-        |--rotation \
         |--screen-off-timeout \
+        |--start-app \
+        |--time-limit \
         |--tunnel-host \
         |--tunnel-port \
         |--v4l2-buffer \
@@ -243,7 +246,11 @@ _scrcpy() {
         |--video-codec-options \
         |--video-encoder \
         |--tcpip \
-        |--window-*)
+        |--window-title \
+        |--window-x \
+        |--window-y \
+        |--window-width \
+        |--window-height)
             # Option accepting an argument, but nothing to auto-complete
             return
             ;;

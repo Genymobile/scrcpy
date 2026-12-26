@@ -144,9 +144,10 @@ sc_process_execute_p(const char *const argv[], sc_pid *pid, unsigned flags,
 
         if (fcntl(internal[1], F_SETFD, FD_CLOEXEC) == 0) {
             execvp(argv[0], (char *const *) argv);
-            perror("exec");
+            // Read errno before calling perror()
             err = errno == ENOENT ? SC_PROCESS_ERROR_MISSING_BINARY
                                   : SC_PROCESS_ERROR_GENERIC;
+            perror("exec");
         } else {
             perror("fcntl");
             err = SC_PROCESS_ERROR_GENERIC;
@@ -166,12 +167,37 @@ sc_process_execute_p(const char *const argv[], sc_pid *pid, unsigned flags,
 
     enum sc_process_result res = SC_PROCESS_SUCCESS;
     // wait for EOF or receive err from child
-    if (read(internal[0], &res, sizeof(res)) == -1) {
+    ssize_t r;
+    do {
+        r = read(internal[0], &res, sizeof(res));
+    } while (r == -1 && errno == EINTR);
+    if (r == -1) {
         perror("read");
+        // The child may have successfully executed the command
+        sc_process_terminate(*pid);
         res = SC_PROCESS_ERROR_GENERIC;
     }
 
     close(internal[0]);
+
+    if (res != SC_PROCESS_SUCCESS) {
+        // The caller only takes ownership of the pipes and the process on
+        // success. Close them and reap the child here.
+        if (pin) {
+            close(in[0]);
+            close(in[1]);
+        }
+        if (pout) {
+            close(out[0]);
+            close(out[1]);
+        }
+        if (perr) {
+            close(err[0]);
+            close(err[1]);
+        }
+        sc_process_close(*pid);
+        return res;
+    }
 
     if (pin) {
         close(in[0]);
@@ -186,7 +212,7 @@ sc_process_execute_p(const char *const argv[], sc_pid *pid, unsigned flags,
         close(err[1]);
     }
 
-    return res;
+    return SC_PROCESS_SUCCESS;
 }
 
 bool

@@ -67,6 +67,7 @@ public class Options {
     private NewDisplay newDisplay;
     private boolean vdDestroyContent = true;
     private boolean vdSystemDecorations = true;
+    private boolean vdDesktopMode;
     private boolean vdEnableFreeform;
     private String vdName = "scrcpy";
     private boolean flexDisplay;
@@ -267,6 +268,10 @@ public class Options {
 
     public boolean getVDSystemDecorations() {
         return vdSystemDecorations;
+    }
+
+    public boolean getVDDesktopMode() {
+        return vdDesktopMode || vdEnableFreeform;
     }
 
     public boolean getVDEnableFreeform() {
@@ -539,6 +544,9 @@ public class Options {
                     break;
                 case "vd_system_decorations":
                     options.vdSystemDecorations = Boolean.parseBoolean(value);
+                    break;
+                case "vd_desktop_mode":
+                    options.vdDesktopMode = Boolean.parseBoolean(value);
                     break;
                 case "vd_enable_freeform":
                     options.vdEnableFreeform = Boolean.parseBoolean(value);

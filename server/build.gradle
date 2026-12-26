@@ -9,8 +9,8 @@ android {
         applicationId = "com.genymobile.scrcpy"
         minSdkVersion 21
         targetSdkVersion 37
-        versionCode 50100
-        versionName "5.1"
+        versionCode 50200
+        versionName "5.2"
         testInstrumentationRunner = "android.support.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -25,6 +25,9 @@ android {
     lint {
         disable 'UseRequiresApi'
     }
+    // The server does not contain any Kotlin code, do not embed the Kotlin
+    // standard library
+    enableKotlin = false
 }
 
 dependencies {

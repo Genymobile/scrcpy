@@ -101,7 +101,6 @@ enum {
     OPT_ANGLE,
     OPT_NO_VD_SYSTEM_DECORATIONS,
     OPT_NO_VD_DESTROY_CONTENT,
-    OPT_VD_ENABLE_FREEFORM,
     OPT_DISPLAY_IME_POLICY,
     OPT_CAMERA_TORCH,
     OPT_CAMERA_ZOOM,
@@ -114,6 +113,8 @@ enum {
     OPT_NO_TERMINAL_TITLE,
     OPT_HWDEC,
     OPT_VD_NAME,
+    OPT_VD_DESKTOP_MODE,
+    OPT_VD_ENABLE_FREEFORM,
 };
 
 struct sc_option {
@@ -986,11 +987,16 @@ static const struct sc_option options[] = {
                 "This option is only available on Linux.",
     },
     {
+        .longopt_id = OPT_VD_DESKTOP_MODE,
+        .longopt = "vd-desktop-mode",
+        .text = "Make the virtual display eligible for desktop mode (Android "
+                "17+).",
+    },
+    {
         .longopt_id = OPT_VD_ENABLE_FREEFORM,
         .longopt = "vd-enable-freeform",
         .text = "Temporarily enable freeform window management for the whole "
-                "device, so that the Android desktop can launch apps on the "
-                "new display when freeform support is disabled.\n"
+                "device. Implies --vd-desktop-mode.\n"
                 "Requires --new-display and Android 17 or newer.\n"
                 "Cleanup attempts to restore the original "
                 "enable_freeform_support setting on exit.\n"
@@ -2989,6 +2995,9 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
             case OPT_NO_VD_SYSTEM_DECORATIONS:
                 opts->vd_system_decorations = false;
                 break;
+            case OPT_VD_DESKTOP_MODE:
+                opts->vd_desktop_mode = true;
+                break;
             case OPT_VD_ENABLE_FREEFORM:
                 opts->vd_enable_freeform = true;
                 break;
@@ -3255,6 +3264,12 @@ validate_args(struct scrcpy_cli_args *args) {
             LOGE("--new-display is incompatible with --no-video");
             return false;
         }
+
+        if (opts->vd_desktop_mode && !opts->vd_system_decorations) {
+            LOGE("--vd-desktop-mode is incompatible with "
+                 "--no-vd-system-decorations");
+            return false;
+        }
     }
 
     if (opts->vd_enable_freeform) {
@@ -3347,6 +3362,11 @@ validate_args(struct scrcpy_cli_args *args) {
     }
 
     if (opts->video_source == SC_VIDEO_SOURCE_CAMERA) {
+        if (!opts->video) {
+            LOGE("--video-source=camera not supported if video is disabled");
+            return false;
+        }
+
         if (opts->display_id) {
             LOGE("--display-id is only available with --video-source=display");
             return false;

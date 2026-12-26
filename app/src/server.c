@@ -437,6 +437,9 @@ execute_server(struct sc_server *server,
     if (!params->vd_system_decorations) {
         ADD_PARAM("vd_system_decorations=false");
     }
+    if (params->vd_desktop_mode) {
+        ADD_PARAM("vd_desktop_mode=true");
+    }
     if (params->vd_enable_freeform) {
         ADD_PARAM("vd_enable_freeform=true");
     }

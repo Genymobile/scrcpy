@@ -236,6 +236,8 @@ public class CommandParserTest {
                 + "hdrCapabilities null, rotation 0, density 200 (200.0 x 200.0) dpi, layerStack 31, appVsyncOff 0, presDeadline 16666666, "
                 + "type VIRTUAL, state OFF, owner com.test.system (uid 10040), FLAG_PRIVATE, removeMode 1}\n";
         // @formatter:on
+        Assert.assertNull(DisplayManager.parseDisplayInfo(partialOutput, 3));
+
         DisplayInfo displayInfo = DisplayManager.parseDisplayInfo(partialOutput, 31);
         Assert.assertNotNull(displayInfo);
         Assert.assertEquals(31, displayInfo.getDisplayId());

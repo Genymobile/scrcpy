@@ -155,9 +155,20 @@ static void test_vd_enable_freeform(void) {
         .opts = scrcpy_options_default,
     };
     assert(!args.opts.vd_enable_freeform);
+    assert(!args.opts.vd_desktop_mode);
 
+    char *desktop[] = {
+        "scrcpy", "--new-display", "--vd-desktop-mode", "--no-cleanup",
+    };
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(desktop), desktop);
+    assert(ok);
+    assert(args.opts.vd_desktop_mode);
+    assert(!args.opts.vd_enable_freeform);
+    assert(!args.opts.cleanup);
+
+    args.opts = scrcpy_options_default;
     char *argv[] = {"scrcpy", "--new-display", "--vd-enable-freeform"};
-    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
+    ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
     assert(ok);
     assert(args.opts.new_display);
     assert(args.opts.vd_enable_freeform);
@@ -167,10 +178,11 @@ static void test_vd_enable_freeform(void) {
     args.opts = scrcpy_options_default;
     char *reversed[] = {
         "scrcpy", "--vd-enable-freeform", "--vd-name=Work",
-        "--new-display=1920x1080/240",
+        "--vd-desktop-mode", "--new-display=1920x1080/240",
     };
     ok = scrcpy_init_from_argv(&args, ARRAY_LEN(reversed), reversed);
     assert(ok);
+    assert(args.opts.vd_desktop_mode);
     assert(args.opts.vd_enable_freeform);
     assert(!strcmp(args.opts.new_display, "1920x1080/240"));
     assert(args.opts.vd_name && !strcmp(args.opts.vd_name, "Work"));
@@ -179,6 +191,8 @@ static void test_vd_enable_freeform(void) {
 static void test_vd_enable_freeform_invalid_options(void) {
     char *cases[][5] = {
         {"scrcpy", "--vd-enable-freeform", NULL},
+        {"scrcpy", "--new-display", "--vd-desktop-mode",
+         "--no-vd-system-decorations", NULL},
         {"scrcpy", "--new-display", "--vd-enable-freeform", "--no-cleanup",
          NULL},
         {"scrcpy", "--no-cleanup", "--vd-enable-freeform", "--new-display",

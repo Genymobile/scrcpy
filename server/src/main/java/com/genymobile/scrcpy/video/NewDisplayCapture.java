@@ -63,6 +63,7 @@ public class NewDisplayCapture extends SurfaceCapture {
     private final float angle;
     private final boolean vdDestroyContent;
     private final boolean vdSystemDecorations;
+    private final boolean vdDesktopMode;
     private final boolean vdEnableFreeform;
     private final String vdName;
     private final boolean flexDisplay;
@@ -92,6 +93,10 @@ public class NewDisplayCapture extends SurfaceCapture {
         this.angle = options.getAngle();
         this.vdDestroyContent = options.getVDDestroyContent();
         this.vdSystemDecorations = options.getVDSystemDecorations();
+        this.vdDesktopMode = options.getVDDesktopMode();
+        if (vdDesktopMode && Build.VERSION.SDK_INT < AndroidVersions.API_37_ANDROID_17) {
+            Ln.w("Virtual display desktop mode is not supported before Android 17, ignored");
+        }
         this.vdEnableFreeform = options.getVDEnableFreeform();
         this.vdName = options.getVDName();
         this.flexDisplay = options.getFlexDisplay();
@@ -223,10 +228,11 @@ public class NewDisplayCapture extends SurfaceCapture {
 
     private void startNew(Surface surface) throws ConfigurationException {
         try {
-            // On Android 17, make the display eligible for desktop mode, otherwise some launchers fail to start apps.
+            // On Android 17, if requested, make the display eligible for desktop mode (otherwise some launchers fail to start apps).
             // The system then manages the system decorations by itself, so this replaces VIRTUAL_DISPLAY_FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS
             // (VIRTUAL_DISPLAY_FLAG_ALLOWS_CONTENT_MODE_SWITCH is ignored if SHOULD_SHOW_SYSTEM_DECORATIONS or OWN_CONTENT_ONLY is set).
-            boolean contentModeSwitch = Build.VERSION.SDK_INT >= AndroidVersions.API_37_ANDROID_17 && vdSystemDecorations;
+            assert !vdDesktopMode || vdSystemDecorations : "desktop mode requires system decorations";
+            boolean contentModeSwitch = Build.VERSION.SDK_INT >= AndroidVersions.API_37_ANDROID_17 && vdDesktopMode;
 
             int flags = VIRTUAL_DISPLAY_FLAG_PUBLIC
                     | VIRTUAL_DISPLAY_FLAG_PRESENTATION
