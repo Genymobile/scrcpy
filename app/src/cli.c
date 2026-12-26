@@ -8,6 +8,8 @@
 #include <string.h>
 #include <unistd.h>
 
+#include <SDL3/SDL_time.h>
+
 #include "options.h"
 #include "util/log.h"
 #include "util/net.h"
@@ -25,6 +27,7 @@ enum {
     OPT_ALWAYS_ON_TOP,
     OPT_CROP,
     OPT_RECORD_FORMAT,
+    OPT_RECORD_TIMESTAMP,
     OPT_PREFER_TEXT,
     OPT_WINDOW_X,
     OPT_WINDOW_Y,
@@ -822,6 +825,12 @@ static const struct sc_option options[] = {
                 "Possible values are 0, 90, 180 and 270. The number represents "
                 "the clockwise rotation in degrees.\n"
                 "Default is 0.",
+    },
+    {
+        .longopt_id = OPT_RECORD_TIMESTAMP,
+        .longopt = "record-timestamp",
+        .text = "Prefix the recording filename with the local date and time "
+                "(YYYYMMDD-HHMMSS-mmm-).",
     },
     {
         .longopt_id = OPT_RENDER_DRIVER,
@@ -2599,6 +2608,9 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
             case 'f':
                 opts->fullscreen = true;
                 break;
+            case OPT_RECORD_TIMESTAMP:
+                args->record_timestamp = true;
+                break;
             case OPT_RECORD_FORMAT:
                 if (!parse_record_format(optarg, &opts->record_format)) {
                     return false;
@@ -3051,6 +3063,53 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
 }
 
 static bool
+timestamp_record_filename(struct scrcpy_cli_args *args) {
+    const char *path = args->opts.record_filename;
+    if (!path) {
+        LOGE("--record-timestamp requires --record");
+        return false;
+    }
+
+    const char *name = path;
+#ifdef _WIN32
+    if (path[0] && path[1] == ':') {
+        name += 2;
+    }
+    const char *separators = "/\\";
+#else
+    const char *separators = "/";
+#endif
+    const char *sep;
+    while ((sep = strpbrk(name, separators))) {
+        name = sep + 1;
+    }
+    if (!*name || !strcmp(name, ".") || !strcmp(name, "..")) {
+        LOGE("Missing recording filename");
+        return false;
+    }
+
+    SDL_Time now;
+    SDL_DateTime dt;
+    if (!SDL_GetCurrentTime(&now) || !SDL_TimeToDateTime(now, &dt, true)) {
+        LOGE("Could not get local time: %s", SDL_GetError());
+        return false;
+    }
+
+    char *filename;
+    int len = SDL_asprintf(&filename, "%.*s%04d%02d%02d-%02d%02d%02d-%03d-%s",
+                           (int) (name - path), path, dt.year, dt.month, dt.day,
+                           dt.hour, dt.minute, dt.second, dt.nanosecond / 1000000,
+                           name);
+    if (len < 0) {
+        LOG_OOM();
+        return false;
+    }
+    args->timestamped_filename = filename;
+    args->opts.record_filename = filename;
+    return true;
+}
+
+static bool
 validate_args(struct scrcpy_cli_args *args) {
     struct scrcpy_options *opts = &args->opts;
 
@@ -3454,6 +3513,10 @@ validate_args(struct scrcpy_cli_args *args) {
             LOGE("--audio-dup is specific to --audio-source=playback");
             return false;
         }
+    }
+
+    if (args->record_timestamp && !timestamp_record_filename(args)) {
+        return false;
     }
 
     if (opts->record_format && !opts->record_filename) {

@@ -18,6 +18,8 @@ struct scrcpy_cli_args {
     struct scrcpy_options opts;
     bool help;
     bool version;
+    bool record_timestamp;
+    char *timestamped_filename; // owned, freed with SDL_free()
     enum sc_pause_on_exit pause_on_exit;
 };
 
