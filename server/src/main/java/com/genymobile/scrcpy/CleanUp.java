@@ -10,6 +10,7 @@ import android.os.BatteryManager;
 import android.os.Looper;
 import android.system.ErrnoException;
 import android.system.Os;
+import android.view.KeyEvent;
 
 import java.io.File;
 import java.io.IOException;
@@ -23,9 +24,10 @@ import java.io.OutputStream;
 public final class CleanUp {
 
     // Dynamic options
-    private static final int PENDING_CHANGE_DISPLAY_POWER = 1 << 0;
-    private int pendingChanges;
-    private boolean pendingRestoreDisplayPower;
+    private static final int RESTORE_DISPLAY_POWER = 1 << 0;
+    private static final int RESTORE_CAPS_LOCK = 1 << 1;
+    private int restoreFlags;
+    private boolean pendingChange;
 
     private Thread thread;
     private boolean interrupted;
@@ -143,10 +145,10 @@ public final class CleanUp {
 
         boolean localInterrupted;
         do {
-            int localPendingChanges;
-            boolean localPendingRestoreDisplayPower;
+            boolean localPendingChange;
+            int localRestoreFlags;
             synchronized (this) {
-                while (!interrupted && pendingChanges == 0) {
+                while (!interrupted && !pendingChange) {
                     try {
                         wait();
                     } catch (InterruptedException e) {
@@ -154,21 +156,32 @@ public final class CleanUp {
                     }
                 }
                 localInterrupted = interrupted;
-                localPendingChanges = pendingChanges;
-                localPendingRestoreDisplayPower = pendingRestoreDisplayPower;
-                pendingChanges = 0;
+                localPendingChange = pendingChange;
+                localRestoreFlags = restoreFlags;
+                pendingChange = false;
             }
-            if ((localPendingChanges & PENDING_CHANGE_DISPLAY_POWER) != 0) {
-                out.write(localPendingRestoreDisplayPower ? 1 : 0);
+            if (localPendingChange) {
+                out.write(localRestoreFlags);
                 out.flush();
             }
         } while (!localInterrupted);
     }
 
-    public synchronized void setRestoreDisplayPower(boolean restoreDisplayPower) {
-        pendingRestoreDisplayPower = restoreDisplayPower;
-        pendingChanges |= PENDING_CHANGE_DISPLAY_POWER;
-        notify();
+    public void setRestoreDisplayPower(boolean restoreDisplayPower) {
+        setRestoreFlag(RESTORE_DISPLAY_POWER, restoreDisplayPower);
+    }
+
+    public void setRestoreCapsLock() {
+        setRestoreFlag(RESTORE_CAPS_LOCK, true);
+    }
+
+    private synchronized void setRestoreFlag(int flag, boolean enabled) {
+        int newFlags = enabled ? restoreFlags | flag : restoreFlags & ~flag;
+        if (newFlags != restoreFlags) {
+            restoreFlags = newFlags;
+            pendingChange = true;
+            notify();
+        }
     }
 
     public static void unlinkSelf() {
@@ -204,16 +217,14 @@ public final class CleanUp {
         int restoreScreenOffTimeout = Integer.parseInt(args[4]);
         int restoreDisplayImePolicy = Integer.parseInt(args[5]);
 
-        // Dynamic option
-        boolean restoreDisplayPower = false;
+        // Dynamic options
+        int restoreFlags = 0;
 
         try {
             // Wait for the server to die
             int msg;
             while ((msg = System.in.read()) != -1) {
-                // Only restore display power
-                assert msg == 0 || msg == 1;
-                restoreDisplayPower = msg != 0;
+                restoreFlags = msg;
             }
         } catch (IOException e) {
             // Expected when the server is dead
@@ -253,13 +264,21 @@ public final class CleanUp {
             ServiceManager.getWindowManager().setDisplayImePolicy(displayId, restoreDisplayImePolicy);
         }
 
-        // Change the power of the main display when mirroring a virtual display
+        // Target the main display when mirroring a virtual display
         int targetDisplayId = displayId != Device.DISPLAY_ID_NONE ? displayId : 0;
+
+        if ((restoreFlags & RESTORE_CAPS_LOCK) != 0) {
+            Ln.i("Resetting caps lock");
+            // Some IMEs (Gboard) stay in caps lock after a key event with META_CAPS_LOCK_ON, until they receive a CAPS_LOCK event without it. Inject
+            // only the UP event, so that caps lock is not toggled.
+            Device.injectKeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CAPS_LOCK, 0, 0, targetDisplayId, Device.INJECT_MODE_ASYNC);
+        }
+
         if (Device.isScreenOn(targetDisplayId)) {
             if (powerOffScreen) {
                 Ln.i("Power off screen");
                 Device.powerOffScreen(targetDisplayId);
-            } else if (restoreDisplayPower) {
+            } else if ((restoreFlags & RESTORE_DISPLAY_POWER) != 0) {
                 Ln.i("Restoring display power");
                 Device.setDisplayPower(targetDisplayId, true);
             }
