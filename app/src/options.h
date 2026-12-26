@@ -370,6 +370,7 @@ struct scrcpy_options {
     bool vd_destroy_content;
     bool vd_system_decorations;
     bool vd_desktop_mode;
+    bool vd_enable_freeform;
     bool camera_torch;
     bool keep_active;
     bool flex_display;

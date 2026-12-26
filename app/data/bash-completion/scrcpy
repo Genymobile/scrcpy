@@ -104,6 +104,7 @@ _scrcpy() {
         -v --version
         -V --verbosity=
         --vd-desktop-mode
+        --vd-enable-freeform
         --vd-name=
         --video-buffer=
         --video-codec=

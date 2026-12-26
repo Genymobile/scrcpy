@@ -444,6 +444,7 @@ scrcpy(struct scrcpy_options *options) {
         .vd_destroy_content = options->vd_destroy_content,
         .vd_system_decorations = options->vd_system_decorations,
         .vd_desktop_mode = options->vd_desktop_mode,
+        .vd_enable_freeform = options->vd_enable_freeform,
         .keep_active = options->keep_active,
         .flex_display = options->flex_display,
         .ignore_video_encoder_constraints =
