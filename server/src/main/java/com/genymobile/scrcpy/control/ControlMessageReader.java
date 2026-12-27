@@ -83,6 +83,9 @@ public class ControlMessageReader {
         for (int i = 0; i < sizeBytes; ++i) {
             value = (value << 8) | dis.readUnsignedByte();
         }
+        if (value < 0 || value > MESSAGE_MAX_SIZE) {
+            throw new ControlProtocolException("Invalid buffer length: " + value);
+        }
         return value;
     }
 

@@ -81,6 +81,40 @@ public class ControlMessageReaderTest {
     }
 
     @Test
+    public void testRejectNegativeLength() throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        DataOutputStream dos = new DataOutputStream(bos);
+        dos.writeByte(ControlMessage.TYPE_INJECT_TEXT);
+        dos.writeInt(-1);
+        byte[] packet = bos.toByteArray();
+
+        ControlMessageReader reader = new ControlMessageReader(new ByteArrayInputStream(packet));
+        try {
+            reader.read();
+            Assert.fail("Negative length accepted");
+        } catch (ControlProtocolException e) {
+            Assert.assertEquals("Invalid buffer length: -1", e.getMessage());
+        }
+    }
+
+    @Test
+    public void testRejectOversizedLength() throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        DataOutputStream dos = new DataOutputStream(bos);
+        dos.writeByte(ControlMessage.TYPE_INJECT_TEXT);
+        dos.writeInt((1 << 18) + 1);
+        byte[] packet = bos.toByteArray();
+
+        ControlMessageReader reader = new ControlMessageReader(new ByteArrayInputStream(packet));
+        try {
+            reader.read();
+            Assert.fail("Oversized length accepted");
+        } catch (ControlProtocolException e) {
+            Assert.assertEquals("Invalid buffer length: " + ((1 << 18) + 1), e.getMessage());
+        }
+    }
+
+    @Test
     public void testParseTouchEvent() throws IOException {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         DataOutputStream dos = new DataOutputStream(bos);
