@@ -40,6 +40,12 @@ get_oriented_size(struct sc_size size, enum sc_orientation orientation) {
     return oriented_size;
 }
 
+static struct sc_size
+get_content_size(const struct sc_screen *screen, enum sc_orientation orientation) {
+    struct sc_size size = get_oriented_size(screen->frame_size, orientation);
+    return screen->navigation_bar ? sc_nav_bar_add_height(size) : size;
+}
+
 static inline bool
 is_windowed(struct sc_screen *screen) {
     return !(SDL_GetWindowFlags(screen->window) & (SDL_WINDOW_FULLSCREEN
@@ -274,6 +280,12 @@ sc_screen_update_content_rect(struct sc_screen *screen) {
     compute_content_rect(window_size, screen->content_size,
                          screen->is_icon_active, screen->render_fit,
                          &screen->rect);
+    if (screen->navigation_bar && !screen->is_icon_active) {
+        struct sc_size video = get_oriented_size(screen->frame_size,
+                                                 screen->orientation);
+        sc_nav_bar_layout(&screen->nav_bar, &screen->rect, video.height,
+                          screen->content_size.height);
+    }
 }
 
 // render the texture to the renderer
@@ -348,6 +360,10 @@ sc_screen_render(struct sc_screen *screen, bool update_content_rect) {
 
     if (!ok) {
         LOGE("Could not render texture: %s", SDL_GetError());
+    }
+
+    if (screen->navigation_bar && !screen->is_icon_active) {
+        sc_nav_bar_render(&screen->nav_bar, renderer);
     }
 
 end:
@@ -544,6 +560,8 @@ sc_screen_init(struct sc_screen *screen,
     screen->camera = params->camera;
     screen->window_aspect_ratio_lock = params->window_aspect_ratio_lock;
     screen->render_fit = params->render_fit;
+    screen->navigation_bar = params->navigation_bar;
+    screen->nav_bar = (struct sc_nav_bar) {0};
     screen->flex_display = params->flex_display;
 
     screen->bg.r = (params->background_color >> 16) & 0xFF;
@@ -971,7 +989,7 @@ sc_screen_set_orientation(struct sc_screen *screen,
     }
 
     struct sc_size new_content_size =
-        get_oriented_size(screen->frame_size, orientation);
+        get_content_size(screen, orientation);
 
     set_content_size(screen, new_content_size, true);
 
@@ -1004,7 +1022,7 @@ sc_screen_apply_frame(struct sc_screen *screen, bool can_resize) {
         screen->frame_size = new_frame_size;
 
         struct sc_size new_content_size =
-            get_oriented_size(new_frame_size, screen->orientation);
+            get_content_size(screen, screen->orientation);
 
         if (screen->flex_display) {
             sc_screen_track_resize(screen, new_content_size);
@@ -1228,8 +1246,7 @@ sc_screen_handle_event(struct sc_screen *screen, const SDL_Event *event) {
 
             screen->frame_size = *size;
             free(size);
-            screen->content_size = get_oriented_size(screen->frame_size,
-                                                     screen->orientation);
+            screen->content_size = get_content_size(screen, screen->orientation);
             sc_screen_show_initial_window(screen);
 
             if (sc_screen_is_relative_mode(screen)) {
@@ -1301,6 +1318,24 @@ sc_screen_handle_event(struct sc_screen *screen, const SDL_Event *event) {
             }
 
             return true;
+    }
+
+    if (screen->navigation_bar && screen->window_shown && !screen->disconnected) {
+        struct sc_nav_bar *bar = &screen->nav_bar;
+        enum sc_nav_button pressed = bar->pressed;
+        enum sc_nav_button hovered = bar->hovered;
+        enum sc_nav_button clicked;
+        float scale = sc_sdl_get_window_pixel_density(screen->window);
+        bool consumed = sc_nav_bar_handle_event(bar, event, scale, &clicked);
+        if (clicked && !screen->paused) {
+            sc_input_manager_click_nav_button(&screen->im, clicked);
+        }
+        if (pressed != bar->pressed || hovered != bar->hovered) {
+            sc_screen_render(screen, false);
+        }
+        if (consumed) {
+            return true;
+        }
     }
 
     if (sc_screen_is_relative_mode(screen)
@@ -1384,8 +1419,9 @@ sc_screen_convert_window_to_frame_coords(struct sc_screen *screen,
     wx *= scale;
     wy *= scale;
 
-    int32_t w = screen->content_size.width;
-    int32_t h = screen->content_size.height;
+    struct sc_size video = get_oriented_size(screen->frame_size, orientation);
+    int32_t w = video.width;
+    int32_t h = video.height;
 
     // screen->rect must be initialized to avoid a division by zero
     assert(screen->rect.w && screen->rect.h);

@@ -86,6 +86,29 @@ action_app_switch(struct sc_input_manager *im, enum sc_action action) {
     send_keycode(im, AKEYCODE_APP_SWITCH, action, "APP_SWITCH");
 }
 
+void
+sc_input_manager_click_nav_button(struct sc_input_manager *im,
+                                  enum sc_nav_button button) {
+    assert(im->controller && im->kp && !im->camera);
+    void (*action)(struct sc_input_manager *, enum sc_action);
+    switch (button) {
+        case SC_NAV_RECENTS:
+            action = action_app_switch;
+            break;
+        case SC_NAV_HOME:
+            action = action_home;
+            break;
+        case SC_NAV_BACK:
+            action = action_back;
+            break;
+        default:
+            assert(false);
+            return;
+    }
+    action(im, SC_ACTION_DOWN);
+    action(im, SC_ACTION_UP);
+}
+
 static inline void
 action_power(struct sc_input_manager *im, enum sc_action action) {
     send_keycode(im, AKEYCODE_POWER, action, "POWER");

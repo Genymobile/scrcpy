@@ -10,6 +10,7 @@
 
 #include "controller.h"
 #include "file_pusher.h"
+#include "nav_bar.h"
 #include "options.h"
 #include "trait/gamepad_processor.h"
 #include "trait/key_processor.h"
@@ -68,6 +69,10 @@ struct sc_input_manager_params {
 void
 sc_input_manager_init(struct sc_input_manager *im,
                       const struct sc_input_manager_params *params);
+
+void
+sc_input_manager_click_nav_button(struct sc_input_manager *im,
+                                  enum sc_nav_button button);
 
 void
 sc_input_manager_handle_event(struct sc_input_manager *im,
