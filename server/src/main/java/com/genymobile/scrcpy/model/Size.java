@@ -79,9 +79,14 @@ public final class Size {
         int major = landscape ? width : height;
         int minor = landscape ? height : width;
 
-        Range<Integer> majorRange = landscape ? caps.getSupportedWidths() : caps.getSupportedHeights();
-        int minMajor = majorRange.getLower();
-        int maxMajor = majorRange.getUpper();
+        // The encoder reports a supported range for the width and another for the height (e.g.
+        // 1920 and 1088 for a 1080p-level codec), but isSizeSupported() also accepts the rotated
+        // size (1088x1920). The major side may therefore use the widest of both ranges: the
+        // search below validates every candidate with isSizeSupported().
+        Range<Integer> widths = caps.getSupportedWidths();
+        Range<Integer> heights = caps.getSupportedHeights();
+        int minMajor = Math.min(widths.getLower(), heights.getLower());
+        int maxMajor = Math.max(widths.getUpper(), heights.getUpper());
         if (maxMajor > major) {
             // Never increase the size
             maxMajor = major;
@@ -113,7 +118,7 @@ public final class Size {
             bestMinor = align(minor * bestMajor / major, alignment);
         } else {
             // The minor dimension can potentially be extended
-            int maxMinor = landscape ? caps.getSupportedHeightsFor(bestMajor).getUpper() : caps.getSupportedWidthsFor(bestMajor).getUpper();
+            int maxMinor = getMaxMinor(caps, bestMajor);
             if (maxMinor > minor) {
                 maxMinor = minor;
             }
@@ -123,7 +128,7 @@ public final class Size {
             bestMinor = align(maxMinor, alignment);
 
             // The major dimension can potentially be extended
-            maxMajor = landscape ? caps.getSupportedWidthsFor(bestMinor).getUpper() : caps.getSupportedHeightsFor(bestMinor).getUpper();
+            maxMajor = getMaxMajor(caps, bestMinor);
             if (maxMajor > major) {
                 maxMajor = major;
             }
@@ -151,6 +156,21 @@ public final class Size {
         assert h % alignment == 0 : "The height must be a multiple of alignment";
 
         return new Size(w, h);
+    }
+
+    /**
+     * Return the max minor side supported for the given major side.
+     * <p>
+     * The encoder range queries are expressed for its native orientation, where the major side
+     * of a landscape size is the width. A portrait size is the same size rotated, so its major
+     * side is queried as a width as well.
+     */
+    private static int getMaxMinor(MediaCodecInfo.VideoCapabilities caps, int major) {
+        return caps.getSupportedHeightsFor(major).getUpper();
+    }
+
+    private static int getMaxMajor(MediaCodecInfo.VideoCapabilities caps, int minor) {
+        return caps.getSupportedWidthsFor(minor).getUpper();
     }
 
     public Size align(int alignment) {
