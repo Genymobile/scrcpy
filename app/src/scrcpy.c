@@ -743,6 +743,7 @@ aoa_complete:
 #endif
 
         struct sc_keyboard_uhid *uhid_keyboard = NULL;
+        struct sc_mouse_uhid *uhid_mouse = NULL;
 
         if (options->keyboard_input_mode == SC_KEYBOARD_INPUT_MODE_SDK) {
             sc_keyboard_sdk_init(&s->keyboard_sdk, &s->controller,
@@ -770,6 +771,7 @@ aoa_complete:
                 goto end;
             }
             mp = &s->mouse_uhid.mouse_processor;
+            uhid_mouse = &s->mouse_uhid;
         }
 
         if (options->gamepad_input_mode == SC_GAMEPAD_INPUT_MODE_UHID) {
@@ -778,8 +780,9 @@ aoa_complete:
         }
 
         struct sc_uhid_devices *uhid_devices = NULL;
-        if (uhid_keyboard) {
-            sc_uhid_devices_init(&s->uhid_devices, uhid_keyboard);
+        if (uhid_keyboard || uhid_mouse) {
+            sc_uhid_devices_init(&s->uhid_devices, uhid_keyboard, uhid_mouse,
+                                 &s->controller);
             uhid_devices = &s->uhid_devices;
         }
 

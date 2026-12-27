@@ -386,6 +386,28 @@ public class ControlMessageReaderTest {
     }
 
     @Test
+    public void testParseUhidSetReportReply() throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        DataOutputStream dos = new DataOutputStream(bos);
+        dos.writeByte(ControlMessage.TYPE_UHID_SET_REPORT_REPLY);
+        dos.writeShort(42); // id
+        dos.writeInt(0x01020304); // request id
+        dos.writeShort(1); // err
+        byte[] packet = bos.toByteArray();
+
+        ByteArrayInputStream bis = new ByteArrayInputStream(packet);
+        ControlMessageReader reader = new ControlMessageReader(bis);
+
+        ControlMessage event = reader.read();
+        Assert.assertEquals(ControlMessage.TYPE_UHID_SET_REPORT_REPLY, event.getType());
+        Assert.assertEquals(42, event.getId());
+        Assert.assertEquals(0x01020304, event.getRequestId());
+        Assert.assertEquals(1, event.getErr());
+
+        Assert.assertEquals(-1, bis.read()); // EOS
+    }
+
+    @Test
     public void testParseOpenHardKeyboardSettings() throws IOException {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         DataOutputStream dos = new DataOutputStream(bos);

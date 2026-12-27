@@ -18,6 +18,16 @@ public final class DeviceMessageSender {
     }
 
     public void send(DeviceMessage msg) {
+        if (msg.getType() == DeviceMessage.TYPE_UHID_SET_REPORT) {
+            // Must not be dropped, otherwise the kernel HID request waits until timeout
+            try {
+                queue.put(msg);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                Ln.w("Device message interrupted: " + msg.getType());
+            }
+            return;
+        }
         if (!queue.offer(msg)) {
             Ln.w("Device message dropped: " + msg.getType());
         }

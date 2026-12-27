@@ -64,6 +64,8 @@ public class ControlMessageReader {
                 return parseResizeDisplay();
             case ControlMessage.TYPE_SCAN_FILE:
                 return parseScanFile();
+            case ControlMessage.TYPE_UHID_SET_REPORT_REPLY:
+                return parseUhidSetReportReply();
             default:
                 throw new ControlProtocolException("Unknown event type: " + type);
         }
@@ -167,6 +169,13 @@ public class ControlMessageReader {
     private ControlMessage parseUhidDestroy() throws IOException {
         int id = dis.readUnsignedShort();
         return ControlMessage.createUhidDestroy(id);
+    }
+
+    private ControlMessage parseUhidSetReportReply() throws IOException {
+        int id = dis.readUnsignedShort();
+        int requestId = dis.readInt();
+        int err = dis.readUnsignedShort();
+        return ControlMessage.createUhidSetReportReply(id, requestId, err);
     }
 
     private ControlMessage parseStartApp() throws IOException {

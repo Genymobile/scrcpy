@@ -83,6 +83,34 @@ static void test_deserialize_uhid_output(void) {
     sc_device_msg_destroy(&msg);
 }
 
+static void test_deserialize_uhid_set_report(void) {
+    const uint8_t input[] = {
+        DEVICE_MSG_TYPE_UHID_SET_REPORT,
+        0, 42, // id
+        0x01, 0x02, 0x03, 0x04, // request id
+        2, // report id
+        0, // report type (Linux uhid feature report)
+        0, 2, // size
+        2, 1, // data
+    };
+
+    struct sc_device_msg msg;
+    ssize_t r = sc_device_msg_deserialize(input, sizeof(input), &msg);
+    assert(r == 13);
+
+    assert(msg.type == DEVICE_MSG_TYPE_UHID_SET_REPORT);
+    assert(msg.uhid_set_report.id == 42);
+    assert(msg.uhid_set_report.request_id == 0x01020304);
+    assert(msg.uhid_set_report.report_id == 2);
+    assert(msg.uhid_set_report.report_type == 0);
+    assert(msg.uhid_set_report.size == 2);
+
+    uint8_t expected[] = {2, 1};
+    assert(!memcmp(msg.uhid_set_report.data, expected, sizeof(expected)));
+
+    sc_device_msg_destroy(&msg);
+}
+
 int main(int argc, char *argv[]) {
     (void) argc;
     (void) argv;
@@ -91,5 +119,6 @@ int main(int argc, char *argv[]) {
     test_deserialize_clipboard_big();
     test_deserialize_ack_set_clipboard();
     test_deserialize_uhid_output();
+    test_deserialize_uhid_set_report();
     return 0;
 }

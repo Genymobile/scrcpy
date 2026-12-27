@@ -71,6 +71,38 @@ sc_device_msg_deserialize(const uint8_t *buf, size_t len,
 
             return 5 + size;
         }
+        case DEVICE_MSG_TYPE_UHID_SET_REPORT: {
+            if (len < 11) {
+                // at least id + request_id + report_id + report_type + size
+                return 0; // not available
+            }
+            uint16_t id = sc_read16be(&buf[1]);
+            uint32_t request_id = sc_read32be(&buf[3]);
+            uint8_t report_id = buf[7];
+            uint8_t report_type = buf[8];
+            size_t size = sc_read16be(&buf[9]);
+            if (size > len - 11) {
+                return 0; // not available
+            }
+            uint8_t *data = NULL;
+            if (size) {
+                data = malloc(size);
+                if (!data) {
+                    LOG_OOM();
+                    return -1;
+                }
+                memcpy(data, &buf[11], size);
+            }
+
+            msg->uhid_set_report.id = id;
+            msg->uhid_set_report.request_id = request_id;
+            msg->uhid_set_report.report_id = report_id;
+            msg->uhid_set_report.report_type = report_type;
+            msg->uhid_set_report.size = size;
+            msg->uhid_set_report.data = data;
+
+            return 11 + size;
+        }
         default:
             LOGW("Unknown device message type: %d", (int) msg->type);
             return -1; // error, we cannot recover
@@ -85,6 +117,9 @@ sc_device_msg_destroy(struct sc_device_msg *msg) {
             break;
         case DEVICE_MSG_TYPE_UHID_OUTPUT:
             free(msg->uhid_output.data);
+            break;
+        case DEVICE_MSG_TYPE_UHID_SET_REPORT:
+            free(msg->uhid_set_report.data);
             break;
         default:
             // nothing to do

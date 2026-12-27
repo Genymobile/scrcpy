@@ -404,6 +404,9 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
                 case ControlMessage.TYPE_UHID_DESTROY:
                     getUhidManager().close(msg.getId());
                     return true;
+                case ControlMessage.TYPE_UHID_SET_REPORT_REPLY:
+                    getUhidManager().writeSetReportReply(msg.getId(), msg.getRequestId(), msg.getErr());
+                    return true;
                 case ControlMessage.TYPE_OPEN_HARD_KEYBOARD_SETTINGS:
                     openHardKeyboardSettings();
                     return true;

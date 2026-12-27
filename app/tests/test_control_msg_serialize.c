@@ -396,6 +396,29 @@ static void test_serialize_uhid_destroy(void) {
     assert(!memcmp(buf, expected, sizeof(expected)));
 }
 
+static void test_serialize_uhid_set_report_reply(void) {
+    struct sc_control_msg msg = {
+        .type = SC_CONTROL_MSG_TYPE_UHID_SET_REPORT_REPLY,
+        .uhid_set_report_reply = {
+            .id = 42,
+            .request_id = 0x01020304,
+            .err = 1,
+        },
+    };
+
+    uint8_t buf[SC_CONTROL_MSG_MAX_SIZE];
+    size_t size = sc_control_msg_serialize(&msg, buf);
+    assert(size == 9);
+
+    const uint8_t expected[] = {
+        SC_CONTROL_MSG_TYPE_UHID_SET_REPORT_REPLY,
+        0, 42, // id
+        0x01, 0x02, 0x03, 0x04, // request id
+        0, 1, // err
+    };
+    assert(!memcmp(buf, expected, sizeof(expected)));
+}
+
 static void test_serialize_open_hard_keyboard(void) {
     struct sc_control_msg msg = {
         .type = SC_CONTROL_MSG_TYPE_OPEN_HARD_KEYBOARD_SETTINGS,
@@ -558,6 +581,7 @@ int main(int argc, char *argv[]) {
     test_serialize_uhid_create();
     test_serialize_uhid_input();
     test_serialize_uhid_destroy();
+    test_serialize_uhid_set_report_reply();
     test_serialize_open_hard_keyboard();
     test_serialize_start_app();
     test_serialize_reset_video();
