@@ -35,6 +35,7 @@ public class SurfaceEncoder implements AsyncProcessor {
     // Keep the values in descending order
     private static final int[] MAX_SIZE_FALLBACK = {2560, 1920, 1600, 1280, 1024, 800};
     private static final int MAX_CONSECUTIVE_ERRORS = 3;
+    private static final int MIN_SOFTWARE_DOWNSIZE = 256;
 
     private final SurfaceCapture capture;
     private final Streamer streamer;
@@ -71,10 +72,16 @@ public class SurfaceEncoder implements AsyncProcessor {
         this.ignoreVideoEncoderConstraints = options.getIgnoreVideoEncoderConstraints();
     }
 
+    // The capabilities declared by a software encoder can be far below what it really encodes (for
+    // example a level-3 limit for an encoder that handles 2560x1600), so they are not used to
+    // downsize it.
+    private boolean softwareEncoder;
+
     private void streamCapture() throws IOException, ConfigurationException {
         Codec codec = streamer.getCodec();
         MediaCodec mediaCodec = createMediaCodec(codec, encoderName);
         MediaFormat format = createFormat(codec.getMimeType(), videoBitRate, maxFps, codecOptions);
+        softwareEncoder = Build.VERSION.SDK_INT >= AndroidVersions.API_29_ANDROID_10 && mediaCodec.getCodecInfo().isSoftwareOnly();
 
         MediaCodecInfo.VideoCapabilities caps;
         int alignment;
@@ -207,6 +214,21 @@ public class SurfaceEncoder implements AsyncProcessor {
         if (!downsizeOnError) {
             // Must fail immediately
             return false;
+        }
+
+        if (softwareEncoder) {
+            // Shrink step by step until the encoder accepts the size
+            int alignment = videoConstraints.getAlignment();
+            int current = Math.max(currentSize.getWidth(), currentSize.getHeight());
+            int next = current * 92 / 100 / alignment * alignment;
+            if (next < MIN_SOFTWARE_DOWNSIZE) {
+                return false;
+            }
+            if (!capture.applyNewVideoConstraints(videoConstraints.withMaxSize(next))) {
+                return false;
+            }
+            Ln.i("Retrying with -m" + next + "...");
+            return true;
         }
 
         if (caps != null && videoConstraints.getEncoderCapabilities() == null) {
