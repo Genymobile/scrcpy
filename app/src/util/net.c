@@ -157,11 +157,18 @@ bool
 net_listen(sc_socket server_socket, uint32_t addr, uint16_t port, int backlog) {
     sc_raw_socket raw_sock = unwrap(server_socket);
 
+#ifndef _WIN32
+    // On Windows, SO_REUSEADDR would allow several scrcpy instances to listen
+    // on the same port at the same time:
+    // <https://learn.microsoft.com/en-us/windows/win32/winsock/using-so-reuseaddr-and-so-exclusiveaddruse>
+    // It is not necessary there anyway: by default, it is possible to listen on
+    // a port in TIME_WAIT state.
     int reuse = 1;
     if (setsockopt(raw_sock, SOL_SOCKET, SO_REUSEADDR, (const void *) &reuse,
                    sizeof(reuse)) == -1) {
         net_perror("setsockopt(SO_REUSEADDR)");
     }
+#endif
 
     SOCKADDR_IN sin;
     sin.sin_family = AF_INET;
