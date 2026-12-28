@@ -49,6 +49,10 @@ needs not end with a known extension):
 scrcpy --record=file --record-format=mkv
 ```
 
+scrcpy cannot record VP8 video (`--video-codec=vp8`) or raw audio
+(`--audio-codec=raw`) in MP4. Use Matroska (`.mkv`) instead, or WAV (`.wav`)
+for raw audio only.
+
 
 ## Rotation
 
