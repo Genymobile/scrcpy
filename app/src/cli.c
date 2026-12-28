@@ -3521,13 +3521,13 @@ validate_args(struct scrcpy_cli_args *args) {
 
         if ((opts->record_format == SC_RECORD_FORMAT_MP4 ||
              opts->record_format == SC_RECORD_FORMAT_M4A)
-                && opts->audio_codec == SC_CODEC_RAW) {
+                && opts->audio && opts->audio_codec == SC_CODEC_RAW) {
             LOGE("Recording to MP4 container does not support RAW audio");
             return false;
         }
 
         if (opts->record_format == SC_RECORD_FORMAT_MP4
-                && opts->video_codec == SC_CODEC_VP8) {
+                && opts->video && opts->video_codec == SC_CODEC_VP8) {
             LOGE("Recording to MP4 container does not support VP8 video");
             return false;
         }
