@@ -7,6 +7,7 @@
 #include "events.h"
 #include "icon.h"
 #include "options.h"
+#include "shortcut_mod.h"
 #include "util/log.h"
 #include "util/sdl.h"
 
@@ -207,6 +208,47 @@ static inline bool
 sc_screen_is_relative_mode(struct sc_screen *screen) {
     // screen->im.mp may be NULL if --no-control
     return screen->im.mp && screen->im.mp->relative_mode;
+}
+
+static SDL_HitTestResult SDLCALL
+sc_screen_hit_test(SDL_Window *window, const SDL_Point *point, void *userdata) {
+    struct sc_screen *screen = userdata;
+    uint16_t mods = screen->im.sdl_shortcut_mods;
+    uint16_t mod = sc_sdl_mod_normalize(SDL_GetModState());
+
+    // Leave Ctrl and Shift drags to multi-touch gestures, unless Ctrl itself
+    // is a shortcut modifier. Never take over a drag already sent to Android.
+    if (!sc_shortcut_mods_is_shortcut_mod(mods, mod)
+            || (mod & (SDL_KMOD_CTRL | SDL_KMOD_SHIFT) & ~mods)
+            || screen->im.mouse_buttons_state
+            || (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN)) {
+        return SDL_HITTEST_NORMAL;
+    }
+
+    if (!screen->video || !is_windowed(screen)) {
+        return SDL_HITTEST_DRAGGABLE;
+    }
+
+    // Hit test coordinates are in window units, not framebuffer pixels.
+    struct sc_size size = sc_sdl_get_window_size(window);
+    float scale = SDL_GetWindowDisplayScale(window)
+                / sc_sdl_get_window_pixel_density(window);
+    int border = 5 * scale + 0.5f;
+    // Keep the center draggable even for very small windows.
+    int bx = MIN(border, size.width / 3);
+    int by = MIN(border, size.height / 3);
+    int col = point->x < bx ? 0 : point->x >= size.width - bx ? 2 : 1;
+    int row = point->y < by ? 0 : point->y >= size.height - by ? 2 : 1;
+
+    static const SDL_HitTestResult regions[3][3] = {
+        {SDL_HITTEST_RESIZE_TOPLEFT, SDL_HITTEST_RESIZE_TOP,
+         SDL_HITTEST_RESIZE_TOPRIGHT},
+        {SDL_HITTEST_RESIZE_LEFT, SDL_HITTEST_DRAGGABLE,
+         SDL_HITTEST_RESIZE_RIGHT},
+        {SDL_HITTEST_RESIZE_BOTTOMLEFT, SDL_HITTEST_RESIZE_BOTTOM,
+         SDL_HITTEST_RESIZE_BOTTOMRIGHT},
+    };
+    return regions[row][col];
 }
 
 static void
@@ -732,6 +774,14 @@ sc_screen_init(struct sc_screen *screen,
 
     // Initialize even if not used for simplicity
     sc_mouse_capture_init(&screen->mc, screen->window, params->shortcut_mods);
+
+    // In relative mode, MOD toggles mouse capture.
+    if (params->window_borderless && !sc_screen_is_relative_mode(screen)) {
+        ok = SDL_SetWindowHitTest(screen->window, sc_screen_hit_test, screen);
+        if (!ok) {
+            LOGW("Could not set window hit test: %s", SDL_GetError());
+        }
+    }
 
 #ifdef CONTINUOUS_RESIZING_WORKAROUND
     if (screen->video) {

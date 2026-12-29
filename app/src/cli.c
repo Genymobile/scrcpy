@@ -1140,6 +1140,11 @@ static const struct sc_shortcut shortcuts[] = {
         .text = "Resize window to remove black borders",
     },
     {
+        .shortcuts = { "MOD+drag" },
+        .text = "Move a borderless window, or drag an edge or corner to "
+                "resize it (except in relative mouse mode)",
+    },
+    {
         .shortcuts = { "MOD+h", "Middle-click" },
         .text = "Click on HOME",
     },

@@ -64,6 +64,12 @@ To disable window decorations:
 scrcpy --window-borderless
 ```
 
+Hold <kbd>MOD</kbd> (see [shortcuts](shortcuts.md)) and drag the window to
+move it. Drag an edge or a corner while holding <kbd>MOD</kbd> to resize it.
+
+This shortcut is unavailable when [simulating a physical
+mouse](mouse.md#physical-mouse-simulation).
+
 ## Always on top
 
 To keep the window always on top:
