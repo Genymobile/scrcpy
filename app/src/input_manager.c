@@ -859,6 +859,12 @@ sc_input_manager_process_mouse_button(struct sc_input_manager *im,
         return;
     }
 
+    // If the press was forwarded to the device, the release must be forwarded
+    // too, even if, in the meantime, Shift was released, the cursor left the
+    // content area or the display was paused. Otherwise, the button would remain
+    // pressed on the device.
+    bool force_release = !down && (im->mouse_buttons_state & button);
+
     if (!down) {
         // Mark the button as released
         im->mouse_buttons_state &= ~button;
@@ -868,7 +874,7 @@ sc_input_manager_process_mouse_button(struct sc_input_manager *im,
     bool ctrl_pressed = keymod & SDL_KMOD_CTRL;
     bool shift_pressed = keymod & SDL_KMOD_SHIFT;
 
-    if (control && !paused) {
+    if (control && !paused && !force_release) {
         enum sc_action action = down ? SC_ACTION_DOWN : SC_ACTION_UP;
 
         struct sc_mouse_binding_set *bindings = !shift_pressed
@@ -915,7 +921,7 @@ sc_input_manager_process_mouse_button(struct sc_input_manager *im,
     bool video = im->screen->video;
     bool mouse_relative_mode = im->mp && im->mp->relative_mode;
     if (video && !mouse_relative_mode && event->button == SDL_BUTTON_LEFT
-            && event->clicks == 2) {
+            && event->clicks == 2 && !force_release) {
         bool inside =
             sc_screen_content_contains(im->screen, event->x, event->y);
         if (!inside) {
@@ -926,7 +932,7 @@ sc_input_manager_process_mouse_button(struct sc_input_manager *im,
         }
     }
 
-    if (!im->mp || paused) {
+    if (!im->mp || (paused && !force_release)) {
         return;
     }
 
