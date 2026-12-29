@@ -17,7 +17,7 @@ key Space 0.90 0.70
 key MouseLeft 0.80 0.60
 ```
 
-Run with `ANDARMAPPER_PROFILE=mygame.map scrcpy` (PowerShell: `$env:ANDARMAPPER_PROFILE="mygame.map"; .\scrcpy.exe`). F8 enables or disables mapping. F9 captures or releases the mouse for aiming; MouseLeft and MouseRight work only while captured. To return to plain scrcpy, unset the variable.
+Run with `ANDARMAPPER_PROFILE=mygame.map scrcpy` (PowerShell: `$env:ANDARMAPPER_PROFILE="mygame.map"; .\scrcpy.exe`). F8 enables or disables mapping. F9 captures or releases the mouse for aiming; MouseLeft and MouseRight work only while captured. Page Up and Page Down change aim sensitivity by 0.1 (0.1 to 10) while you play; the value is saved to `mygame.map.sens` and overrides the profile. Delete that file to go back to the profile value. You can also set it with the slider in the profile editor. To return to plain scrcpy, unset the variable.
 
 **Known limitations:** the settings page is separate from the mirror window; profiles load at start only; program file names remain `scrcpy`. Not yet tested on a physical device. Alt and Super combinations are left to scrcpy.
 

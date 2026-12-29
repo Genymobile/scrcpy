@@ -40,6 +40,29 @@ key_from_name(const char *name) {
     return SDL_GetKeyFromName(name);
 }
 
+// The sensitivity chosen in game is kept in "<profile>.sens"
+static void
+sens_file(FILE **f, const char *mode) {
+    char path[1024];
+    const char *profile = getenv("ANDARMAPPER_PROFILE");
+    int n = profile ? snprintf(path, sizeof(path), "%s.sens", profile) : -1;
+    *f = n > 0 && n < (int) sizeof(path) ? fopen(path, mode) : NULL;
+}
+
+static void
+change_sens(float delta) {
+    km.sens = SDL_clamp(km.sens + delta, 0.1f, 10.f);
+    LOGI("Aim sensitivity: %.1f", km.sens);
+    FILE *f;
+    sens_file(&f, "w");
+    if (f) {
+        fprintf(f, "%.1f\n", km.sens);
+        fclose(f);
+    } else {
+        LOGW("Could not save sensitivity");
+    }
+}
+
 static void
 load(void) {
     km.loaded = true;
@@ -83,6 +106,14 @@ load(void) {
         }
     }
     fclose(f);
+    sens_file(&f, "r");
+    if (f) {
+        float v;
+        if (fscanf(f, "%f", &v) == 1 && v >= 0.1f && v <= 10) {
+            km.sens = v;
+        }
+        fclose(f);
+    }
     km.enabled = km.has_joy || km.has_aim || km.count;
     LOGI("Keymap %s (F8 toggles)", km.enabled ? "enabled" : "empty");
 }
@@ -221,6 +252,13 @@ sc_keymap_handle_key(struct sc_controller *c, struct sc_size frame,
     if (!km.enabled
             || (ev->down && (ev->mod & (SDL_KMOD_ALT | SDL_KMOD_GUI)))) {
         return false;
+    }
+    if (km.has_aim && km.enabled
+            && (ev->key == SDLK_PAGEUP || ev->key == SDLK_PAGEDOWN)) {
+        if (ev->down) {
+            change_sens(ev->key == SDLK_PAGEUP ? 0.1f : -0.1f);
+        }
+        return true;
     }
     if (ev->key == SDLK_F9 && km.has_aim) {
         if (ev->down && !ev->repeat) {
