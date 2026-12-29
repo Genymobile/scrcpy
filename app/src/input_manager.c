@@ -7,6 +7,7 @@
 
 #include "android/input.h"
 #include "android/keycodes.h"
+#include "audio_player.h"
 #include "events.h"
 #include "input_events.h"
 #include "screen.h"
@@ -25,6 +26,7 @@ sc_input_manager_init(struct sc_input_manager *im,
     im->controller = params->controller;
     im->fp = params->fp;
     im->screen = params->screen;
+    im->audio_player = params->audio_player;
     im->kp = params->kp;
     im->mp = params->mp;
     im->gp = params->gp;
@@ -508,6 +510,11 @@ sc_input_manager_process_key(struct sc_input_manager *im,
             case SDLK_F:
                 if (video && !shift && !repeat && down) {
                     sc_screen_toggle_fullscreen(im->screen);
+                }
+                return;
+            case SDLK_U:
+                if (im->audio_player && !shift && !repeat && down) {
+                    sc_audio_player_toggle_mute(im->audio_player);
                 }
                 return;
             case SDLK_W:

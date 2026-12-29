@@ -77,6 +77,7 @@ static void test_options(void) {
     assert(opts->video_bit_rate == 5000000);
     assert(!strcmp(opts->crop, "100:200:300:400"));
     assert(opts->fullscreen);
+    assert(!opts->mute);
     assert(!strcmp(opts->max_fps, "30"));
     assert(opts->max_size == 1024);
     assert(opts->port_range.first == 1234);
@@ -119,6 +120,29 @@ static void test_options2(void) {
     assert(!opts->audio_playback);
     assert(!strcmp(opts->record_filename, "file.mp4"));
     assert(opts->record_format == SC_RECORD_FORMAT_MP4);
+}
+
+static void test_mute(void) {
+    struct scrcpy_cli_args args = {.opts = scrcpy_options_default};
+    char *argv[] = {"scrcpy", "--mute", "--no-video", "--no-control"};
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
+    assert(ok);
+    assert(args.opts.mute);
+    assert(args.opts.audio_playback);
+    assert(args.opts.window);
+
+    char *incompatible[] = {
+        "--no-audio", "--no-audio-playback", "--no-playback", "--no-window",
+#ifdef HAVE_USB
+        "--otg",
+#endif
+    };
+    for (size_t i = 0; i < ARRAY_LEN(incompatible); ++i) {
+        args.opts = scrcpy_options_default;
+        char *invalid[] = {"scrcpy", "--mute", incompatible[i]};
+        ok = scrcpy_init_from_argv(&args, ARRAY_LEN(invalid), invalid);
+        assert(!ok);
+    }
 }
 
 static void test_list_options(void) {
@@ -192,6 +216,7 @@ int main(int argc, char *argv[]) {
     test_flag_help();
     test_options();
     test_options2();
+    test_mute();
     test_list_options();
     test_parse_shortcut_mods();
     return 0;

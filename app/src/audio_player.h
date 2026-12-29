@@ -3,6 +3,8 @@
 
 #include "common.h"
 
+#include <stdatomic.h>
+#include <stdbool.h>
 #include <SDL3/SDL_audio.h>
 
 #include "audio_regulator.h"
@@ -22,6 +24,8 @@ struct sc_audio_player {
     // SDL audio output buffer size
     sc_tick output_buffer_duration;
 
+    atomic_bool muted;
+
     uint8_t *aout_buffer;
     size_t aout_buffer_size;
 
@@ -32,6 +36,9 @@ struct sc_audio_player {
 
 void
 sc_audio_player_init(struct sc_audio_player *ap, sc_tick target_buffering,
-                     sc_tick audio_output_buffer);
+                     sc_tick audio_output_buffer, bool muted);
+
+void
+sc_audio_player_toggle_mute(struct sc_audio_player *ap);
 
 #endif

@@ -26,6 +26,21 @@ scrcpy --no-audio
 
 To disable only the audio playback, see [no playback](video.md#no-playback).
 
+## Mute
+
+Press <kbd>MOD</kbd>+<kbd>u</kbd> in the scrcpy window to mute or unmute
+audio playback on the computer. This does not affect the device volume or the
+[recording](recording.md).
+
+To start muted:
+
+```bash
+scrcpy --mute
+```
+
+This requires audio playback and a window to unmute. It also works with
+`--no-video`, which keeps the window open.
+
 ## Audio only
 
 To play audio only, disable video and control:

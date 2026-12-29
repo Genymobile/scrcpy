@@ -114,6 +114,7 @@ enum {
     OPT_HWDEC,
     OPT_VD_NAME,
     OPT_VD_DESKTOP_MODE,
+    OPT_MUTE,
 };
 
 struct sc_option {
@@ -600,6 +601,11 @@ static const struct sc_option options[] = {
                 " 'n': trigger shortcut \"expand notification panel\"\n"
                 "Default is 'bhsn:++++' for SDK mouse, and '++++:bhsn' for AOA "
                 "and UHID.",
+    },
+    {
+        .longopt_id = OPT_MUTE,
+        .longopt = "mute",
+        .text = "Start with audio playback muted. Press MOD+u to unmute.",
     },
     {
         .shortopt = 'n',
@@ -1102,6 +1108,10 @@ static const struct sc_shortcut shortcuts[] = {
     {
         .shortcuts = { "MOD+f", "F11" },
         .text = "Switch fullscreen mode",
+    },
+    {
+        .shortcuts = { "MOD+u" },
+        .text = "Mute or unmute audio playback",
     },
     {
         .shortcuts = { "MOD+Left" },
@@ -2636,6 +2646,9 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
                     return false;
                 }
                 break;
+            case OPT_MUTE:
+                opts->mute = true;
+                break;
             case OPT_NO_MOUSE_HOVER:
                 opts->mouse_hover = false;
                 break;
@@ -3094,6 +3107,11 @@ validate_args(struct scrcpy_cli_args *args) {
 
     if (!opts->audio) {
         opts->audio_playback = false;
+    }
+
+    if (opts->mute && (!opts->window || !opts->audio_playback || otg)) {
+        LOGE("--mute requires a window and audio playback");
+        return false;
     }
 
     if (opts->video && !opts->video_playback && !opts->record_filename
