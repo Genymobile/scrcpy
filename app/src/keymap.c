@@ -9,18 +9,35 @@
 
 #define MAX_KEYS 8 // the server handles 10 pointers
 #define JOY_ID 100
+#define AIM_ID 99
+#define MOUSE_LEFT 0x7fff0001
+#define MOUSE_RIGHT 0x7fff0003
 
 static struct {
     bool loaded, enabled, has_joy, joy_down;
     float jx, jy, jr; // position 0..1, radius as a fraction of height
     bool dir[4];      // W A S D
     int count;
+    bool has_aim, aim_down;
+    float ax, ay, sens, cx, cy;
+    SDL_Window *win; // non-NULL while the mouse is captured for aiming
     struct { SDL_Keycode key; float x, y; bool down; } keys[MAX_KEYS];
 } km;
 
 static bool
 in_unit(float v) {
     return v >= 0 && v <= 1;
+}
+
+static SDL_Keycode
+key_from_name(const char *name) {
+    if (!strcmp(name, "MouseLeft")) {
+        return MOUSE_LEFT;
+    }
+    if (!strcmp(name, "MouseRight")) {
+        return MOUSE_RIGHT;
+    }
+    return SDL_GetKeyFromName(name);
 }
 
 static void
@@ -48,10 +65,16 @@ load(void) {
             km.jx = x;
             km.jy = y;
             km.jr = r;
+        } else if (sscanf(line, "aim %f %f %f", &x, &y, &r) == 3
+                && in_unit(x) && in_unit(y) && r >= 0.1f && r <= 10) {
+            km.has_aim = true;
+            km.ax = x;
+            km.ay = y;
+            km.sens = r;
         } else if (sscanf(line, "key %31s %f %f", name, &x, &y) == 3
                 && in_unit(x) && in_unit(y) && km.count < MAX_KEYS
-                && SDL_GetKeyFromName(name) != SDLK_UNKNOWN) {
-            km.keys[km.count].key = SDL_GetKeyFromName(name);
+                && key_from_name(name) != SDLK_UNKNOWN) {
+            km.keys[km.count].key = key_from_name(name);
             km.keys[km.count].x = x;
             km.keys[km.count].y = y;
             ++km.count;
@@ -60,7 +83,7 @@ load(void) {
         }
     }
     fclose(f);
-    km.enabled = km.has_joy || km.count;
+    km.enabled = km.has_joy || km.has_aim || km.count;
     LOGI("Keymap %s (F8 toggles)", km.enabled ? "enabled" : "empty");
 }
 
@@ -106,19 +129,74 @@ update_joystick(struct sc_controller *c, struct sc_size frame) {
           SDL_clamp(x, 0, 1), SDL_clamp(y, 0, 1));
 }
 
+static void
+stop_aim(struct sc_controller *c, struct sc_size frame) {
+    if (km.aim_down) {
+        touch(c, frame, AIM_ID, AMOTION_EVENT_ACTION_UP, km.cx, km.cy);
+        km.aim_down = false;
+    }
+    if (km.win) {
+        SDL_SetWindowRelativeMouseMode(km.win, false);
+        km.win = NULL;
+    }
+}
+
+static void
+press(struct sc_controller *c, struct sc_size frame, int i, bool down) {
+    if (km.keys[i].down != down) {
+        km.keys[i].down = down;
+        touch(c, frame, JOY_ID + 1 + i,
+              down ? AMOTION_EVENT_ACTION_DOWN : AMOTION_EVENT_ACTION_UP,
+              km.keys[i].x, km.keys[i].y);
+    }
+}
+
+bool
+sc_keymap_handle_mouse(struct sc_controller *c, struct sc_size frame,
+                       const SDL_Event *ev) {
+    if (!km.win || !frame.width || !frame.height) {
+        return false;
+    }
+    if (ev->type == SDL_EVENT_MOUSE_MOTION) {
+        float dx = ev->motion.xrel * km.sens / frame.width;
+        float dy = ev->motion.yrel * km.sens / frame.height;
+        // Lift and recenter when the drag goes too far from the aim point
+        if (km.aim_down && (SDL_fabsf(km.cx + dx - km.ax) > 0.2f
+                         || SDL_fabsf(km.cy + dy - km.ay) > 0.2f)) {
+            touch(c, frame, AIM_ID, AMOTION_EVENT_ACTION_UP, km.cx, km.cy);
+            km.aim_down = false;
+        }
+        if (!km.aim_down) {
+            km.cx = km.ax;
+            km.cy = km.ay;
+            km.aim_down = true;
+            touch(c, frame, AIM_ID, AMOTION_EVENT_ACTION_DOWN, km.cx, km.cy);
+        }
+        km.cx = SDL_clamp(km.cx + dx, 0, 1);
+        km.cy = SDL_clamp(km.cy + dy, 0, 1);
+        touch(c, frame, AIM_ID, AMOTION_EVENT_ACTION_MOVE, km.cx, km.cy);
+    } else if (ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN
+            || ev->type == SDL_EVENT_MOUSE_BUTTON_UP) {
+        SDL_Keycode code = 0x7fff0000 + ev->button.button;
+        for (int i = 0; i < km.count; ++i) {
+            if (km.keys[i].key == code) {
+                press(c, frame, i, ev->button.down);
+            }
+        }
+    }
+    return true; // while aiming, the mouse belongs to the keymap
+}
+
 void
 sc_keymap_release_all(struct sc_controller *c, struct sc_size frame) {
     if (!frame.width || !frame.height) {
         return;
     }
+    stop_aim(c, frame);
     memset(km.dir, 0, sizeof(km.dir));
     update_joystick(c, frame);
     for (int i = 0; i < km.count; ++i) {
-        if (km.keys[i].down) {
-            touch(c, frame, JOY_ID + 1 + i, AMOTION_EVENT_ACTION_UP,
-                  km.keys[i].x, km.keys[i].y);
-            km.keys[i].down = false;
-        }
+        press(c, frame, i, false);
     }
 }
 
@@ -128,7 +206,7 @@ sc_keymap_handle_key(struct sc_controller *c, struct sc_size frame,
     if (!km.loaded) {
         load();
     }
-    if ((!km.has_joy && !km.count) || !frame.width || !frame.height) {
+    if ((!km.has_joy && !km.has_aim && !km.count) || !frame.width || !frame.height) {
         return false;
     }
     if (ev->key == SDLK_F8) {
@@ -144,6 +222,19 @@ sc_keymap_handle_key(struct sc_controller *c, struct sc_size frame,
             || (ev->down && (ev->mod & (SDL_KMOD_ALT | SDL_KMOD_GUI)))) {
         return false;
     }
+    if (ev->key == SDLK_F9 && km.has_aim) {
+        if (ev->down && !ev->repeat) {
+            if (km.win) {
+                stop_aim(c, frame);
+            } else {
+                SDL_Window *w = SDL_GetKeyboardFocus();
+                if (w && SDL_SetWindowRelativeMouseMode(w, true)) {
+                    km.win = w;
+                }
+            }
+        }
+        return true;
+    }
     static const SDL_Keycode wasd[] = {SDLK_W, SDLK_A, SDLK_S, SDLK_D};
     for (int i = 0; km.has_joy && i < 4; ++i) {
         if (ev->key == wasd[i]) {
@@ -156,13 +247,7 @@ sc_keymap_handle_key(struct sc_controller *c, struct sc_size frame,
     }
     for (int i = 0; i < km.count; ++i) {
         if (ev->key == km.keys[i].key) {
-            if (km.keys[i].down != ev->down) {
-                km.keys[i].down = ev->down;
-                touch(c, frame, JOY_ID + 1 + i,
-                      ev->down ? AMOTION_EVENT_ACTION_DOWN
-                               : AMOTION_EVENT_ACTION_UP,
-                      km.keys[i].x, km.keys[i].y);
-            }
+            press(c, frame, i, ev->down);
             return true;
         }
     }

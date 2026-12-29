@@ -33,7 +33,7 @@ main_scrcpy(int argc, char *argv[]) {
     setbuf(stderr, NULL);
 #endif
 
-    printf("scrcpy " SCRCPY_VERSION
+    printf("AndarMapper by Andarstudio, based on scrcpy " SCRCPY_VERSION
            " <https://github.com/Genymobile/scrcpy>\n");
 
     // Configure logs before parsing the arguments, which may log messages

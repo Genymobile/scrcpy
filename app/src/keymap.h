@@ -9,6 +9,9 @@
 bool
 sc_keymap_handle_key(struct sc_controller *c, struct sc_size frame,
                      const SDL_KeyboardEvent *ev);
+bool
+sc_keymap_handle_mouse(struct sc_controller *c, struct sc_size frame,
+                       const SDL_Event *ev);
 void
 sc_keymap_release_all(struct sc_controller *c, struct sc_size frame);
 #endif

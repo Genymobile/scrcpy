@@ -8,18 +8,18 @@ AndarMapper by Andarstudio is a fork of [scrcpy](https://github.com/Genymobile/s
 
 **Build:** follow [doc/build.md](doc/build.md). GitHub Actions ("Build" workflow) runs on pushes to master, pull requests and manually; download binaries from the run's Artifacts.
 
-**Profiles:** one text file per game. Positions are fractions (0 to 1) of the screen width and height; the joystick radius (up to 0.5) is a fraction of the height. Key names are SDL key names.
+**Profiles:** one text file per game. Create or edit it with [tools/andarmapper-settings.html](tools/andarmapper-settings.html) (download and open it in a browser), or by hand. Positions are fractions (0 to 1) of the screen; joystick radius (up to 0.5) is a fraction of the height; aim sensitivity is 0.1 to 10.
 
 ```
-# mygame.map
 joystick 0.18 0.72 0.12
+aim 0.70 0.50 1.0
 key Space 0.90 0.70
-key R 0.80 0.85
+key MouseLeft 0.80 0.60
 ```
 
-Run with `ANDARMAPPER_PROFILE=mygame.map scrcpy` (PowerShell: `$env:ANDARMAPPER_PROFILE="mygame.map"; .\scrcpy.exe`). Without the variable, behaviour is the same as scrcpy. To restore defaults, unset it.
+Run with `ANDARMAPPER_PROFILE=mygame.map scrcpy` (PowerShell: `$env:ANDARMAPPER_PROFILE="mygame.map"; .\scrcpy.exe`). F8 enables or disables mapping. F9 captures or releases the mouse for aiming; MouseLeft and MouseRight work only while captured. To return to plain scrcpy, unset the variable.
 
-**Known limitations:** no mouse aim or sensitivity, no settings window or dark theme, no branding changes to the binaries, profiles load at start only. Not yet tested on a physical device. Key combinations with Alt or Super are left to scrcpy.
+**Known limitations:** the settings page is separate from the mirror window; profiles load at start only; program file names remain `scrcpy`. Not yet tested on a physical device. Alt and Super combinations are left to scrcpy.
 
 ---
 

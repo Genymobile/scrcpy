@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AndarMapper Settings</title>
+<style>body{background:#0a0a0c;color:#eee;font:15px system-ui;max-width:34rem;margin:auto;padding:1rem}h1{color:#e5343d}textarea{width:100%;height:16rem;box-sizing:border-box;background:#15151a;color:#eee;border:1px solid #2979ff;padding:.6rem;font:14px monospace}button,input{margin:.4rem .4rem 0 0;color:#eee}button{background:#2979ff;border:0;padding:.5rem 1rem;border-radius:4px}#d{background:#e5343d}</style>
+<h1>AndarMapper</h1><p>Andarstudio · profile editor<p>Lines: <code>joystick x y radius</code>, <code>aim x y sensitivity</code>, <code>key Name x y</code> (up to 8 keys).
+<textarea id="t"></textarea><input type="file" id="f" accept=".map,.txt"><br><button id="s">Save profile</button><button id="d">Restore defaults</button><p id="m"></p>
+<script>
+const def="joystick 0.18 0.72 0.12\naim 0.70 0.50 1.0\nkey Space 0.90 0.70\nkey MouseLeft 0.80 0.60\n";
+t.value=def;d.onclick=()=>{t.value=def;m.textContent=""};
+f.onchange=async()=>{if(f.files[0])t.value=await f.files[0].text()};
+const u=v=>v>=0&&v<=1;
+function check(){let n=0;return t.value.split("\n").map((l,i)=>{const p=l.trim().split(/\s+/);if(!p[0]||p[0][0]=="#")return;const [a,b,c]=p.slice(-3).map(Number);let ok=false;
+if(p[0]=="joystick"&&p.length==4)ok=u(a)&&u(b)&&c>0&&c<=.5;
+if(p[0]=="aim"&&p.length==4)ok=u(a)&&u(b)&&c>=.1&&c<=10;
+if(p[0]=="key"&&p.length==4)ok=++n<=8&&u(b)&&u(c);
+if(!ok)return i+1}).filter(Boolean)}
+s.onclick=()=>{const bad=check();if(bad.length){m.textContent="Fix line(s): "+bad.join(", ");return}const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t.value]));a.download="game.map";a.click();m.textContent="Saved game.map"};
+</script>

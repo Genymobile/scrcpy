@@ -1166,6 +1166,15 @@ sc_input_manager_on_device_disconnected(struct sc_input_manager *im) {
 void
 sc_input_manager_handle_event(struct sc_input_manager *im,
                               const SDL_Event *event) {
+    if (im->controller && !im->camera && !im->disconnected
+            && (event->type == SDL_EVENT_MOUSE_MOTION
+                || event->type == SDL_EVENT_MOUSE_BUTTON_DOWN
+                || event->type == SDL_EVENT_MOUSE_BUTTON_UP
+                || event->type == SDL_EVENT_MOUSE_WHEEL)
+            && sc_keymap_handle_mouse(im->controller, im->screen->frame_size,
+                                      event)) {
+        return;
+    }
     switch (event->type) {
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             if (im->controller && !im->disconnected) {
