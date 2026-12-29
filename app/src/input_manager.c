@@ -9,6 +9,7 @@
 #include "android/keycodes.h"
 #include "events.h"
 #include "input_events.h"
+#include "recorder.h"
 #include "screen.h"
 #include "shortcut_mod.h"
 #include "util/log.h"
@@ -24,6 +25,7 @@ sc_input_manager_init(struct sc_input_manager *im,
 
     im->controller = params->controller;
     im->fp = params->fp;
+    im->recorder = params->recorder;
     im->screen = params->screen;
     im->kp = params->kp;
     im->mp = params->mp;
@@ -466,6 +468,18 @@ sc_input_manager_process_key(struct sc_input_manager *im,
             case SDLK_Z:
                 if (video && down && !repeat) {
                     sc_screen_set_paused(im->screen, !shift);
+                }
+                return;
+            case SDLK_J:
+                if (im->recorder && !disconnected && !shift && !repeat
+                        && down) {
+                    bool request_key_frame =
+                        sc_recorder_toggle_pause(im->recorder);
+                    if (request_key_frame && control) {
+                        // Request a fresh key frame without waiting for the
+                        // next periodic one.
+                        reset_video(im);
+                    }
                 }
                 return;
             case SDLK_DOWN:

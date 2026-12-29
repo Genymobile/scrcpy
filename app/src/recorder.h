@@ -11,6 +11,7 @@
 #include "options.h"
 #include "trait/packet_sink.h"
 #include "util/thread.h"
+#include "util/tick.h"
 #include "util/vecdeque.h"
 
 struct sc_recorder_queue SC_VECDEQUE(AVPacket *);
@@ -18,6 +19,12 @@ struct sc_recorder_queue SC_VECDEQUE(AVPacket *);
 struct sc_recorder_stream {
     int index;
     int64_t last_pts;
+};
+
+enum sc_recorder_pause_state {
+    SC_RECORDER_RECORDING,
+    SC_RECORDER_PAUSED,
+    SC_RECORDER_RESUMING,
 };
 
 struct sc_recorder {
@@ -49,6 +56,16 @@ struct sc_recorder {
     struct sc_recorder_queue video_queue;
     struct sc_recorder_queue audio_queue;
 
+    // Protected by the mutex. Packet timestamps are in microseconds.
+    enum sc_recorder_pause_state pause_state;
+    sc_tick pause_date;
+    int64_t idle_duration;
+    int64_t latest_pts;
+    int64_t pause_pts;
+    int64_t resume_pts;
+    int64_t pts_offset;
+    struct sc_recorder_queue pending_audio;
+
     // wake up the recorder thread once the video or audio codec is known
     bool video_init;
     bool audio_init;
@@ -76,6 +93,10 @@ sc_recorder_init(struct sc_recorder *recorder, const char *filename,
 
 bool
 sc_recorder_start(struct sc_recorder *recorder);
+
+// Return true if a key frame should be requested to resume recording.
+bool
+sc_recorder_toggle_pause(struct sc_recorder *recorder);
 
 void
 sc_recorder_stop(struct sc_recorder *recorder);

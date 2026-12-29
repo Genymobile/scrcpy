@@ -18,6 +18,9 @@
 #define DOWNCAST_AUDIO(SINK) \
     container_of(SINK, struct sc_recorder, audio_packet_sink)
 
+// About a second of audio at 20 ms per packet.
+#define SC_RECORDER_MAX_PENDING_AUDIO 64
+
 static const AVRational SCRCPY_TIME_BASE = {1, 1000000}; // timestamps in us
 
 static const AVOutputFormat *
@@ -603,41 +606,150 @@ sc_recorder_video_packet_sink_close(struct sc_packet_sink *sink) {
     sc_mutex_unlock(&recorder->mutex);
 }
 
+// Called with the mutex held. Takes ownership of the packet.
+static bool
+sc_recorder_enqueue(struct sc_recorder *recorder, AVPacket *packet,
+                    bool video) {
+    if (packet->pts != AV_NOPTS_VALUE) {
+        if (!video && packet->pts < recorder->resume_pts) {
+            // Audio captured before the key frame may arrive after it.
+            av_packet_free(&packet);
+            return true;
+        }
+
+        if (recorder->idle_duration && packet->pts > recorder->latest_pts) {
+            // Never let an idle pause move a packet before the last one.
+            int64_t gap = packet->pts - recorder->latest_pts - 1;
+            recorder->pts_offset += MIN(gap, recorder->idle_duration);
+            recorder->idle_duration = 0;
+        }
+
+        recorder->latest_pts = MAX(recorder->latest_pts, packet->pts);
+        packet->pts -= recorder->pts_offset;
+        packet->dts = packet->pts;
+    }
+
+    struct sc_recorder_queue *queue = video ? &recorder->video_queue
+                                            : &recorder->audio_queue;
+    if (!sc_vecdeque_push(queue, packet)) {
+        LOG_OOM();
+        av_packet_free(&packet);
+        return false;
+    }
+    return true;
+}
+
+static bool
+sc_recorder_resume(struct sc_recorder *recorder, int64_t pts) {
+    // Apply the same cut to both streams, before the muxer rescales timestamps.
+    assert(recorder->pause_pts != AV_NOPTS_VALUE);
+    if (pts > recorder->pause_pts) {
+        recorder->pts_offset += pts - recorder->pause_pts;
+    }
+    recorder->resume_pts = pts;
+    recorder->pause_pts = AV_NOPTS_VALUE;
+    recorder->pause_state = SC_RECORDER_RECORDING;
+
+    while (!sc_vecdeque_is_empty(&recorder->pending_audio)) {
+        AVPacket *audio = sc_vecdeque_pop(&recorder->pending_audio);
+        if (!sc_recorder_enqueue(recorder, audio, false)) {
+            return false;
+        }
+    }
+
+    LOGI("Recording resumed");
+    return true;
+}
+
+static void
+sc_recorder_skip_packet(struct sc_recorder *recorder, int64_t pts) {
+    if (recorder->pause_pts == AV_NOPTS_VALUE) {
+        // At least one packet was skipped. The other stream might already
+        // have delivered packets beyond this timestamp.
+        recorder->pause_pts = INT64_MAX;
+        if (!recorder->audio && recorder->latest_pts != AV_NOPTS_VALUE) {
+            // On a static screen the first skipped frame may arrive long
+            // after the user paused. Estimate the cut in device time.
+            sc_tick delay = sc_tick_now() - recorder->pause_date;
+            pts = MAX(recorder->latest_pts + 1, pts - SC_TICK_TO_US(delay));
+        }
+    }
+
+    // Cut at the earliest omitted timestamp after the last retained packet.
+    if (pts > recorder->latest_pts && pts < recorder->pause_pts) {
+        recorder->pause_pts = pts;
+    }
+}
+
+// Called with the mutex held by either demuxer. Only the recorder's copy of
+// each packet is affected, so playback continues without interruption.
 static enum sc_sink_result
-sc_recorder_video_packet_sink_push(struct sc_packet_sink *sink,
-                                   const AVPacket *packet) {
-    struct sc_recorder *recorder = DOWNCAST_VIDEO(sink);
-    // only written from this thread, no need to lock
-    assert(recorder->video_init);
-
-    sc_mutex_lock(&recorder->mutex);
-
+sc_recorder_push(struct sc_recorder *recorder, const AVPacket *packet,
+                 bool video) {
     if (recorder->stopped) {
-        // reject any new packet
-        sc_mutex_unlock(&recorder->mutex);
         return SC_SINK_STOPPED;
+    }
+
+    // Always pass codec configuration, even if paused before the first frame.
+    int64_t pts = packet->pts;
+    bool pending_audio = false;
+    if (pts != AV_NOPTS_VALUE
+            && recorder->pause_state != SC_RECORDER_RECORDING) {
+        bool resuming = recorder->pause_state == SC_RECORDER_RESUMING;
+        bool key_frame = video && (packet->flags & AV_PKT_FLAG_KEY);
+        if (resuming && (!recorder->video || key_frame)) {
+            if (!sc_recorder_resume(recorder, pts)) {
+                return SC_SINK_KO;
+            }
+        } else {
+            sc_recorder_skip_packet(recorder, pts);
+            if (!resuming || video) {
+                return SC_SINK_OK;
+            }
+            pending_audio = true;
+        }
     }
 
     AVPacket *rec = sc_recorder_packet_ref(packet);
     if (!rec) {
-        sc_mutex_unlock(&recorder->mutex);
         return SC_SINK_KO;
     }
+    rec->stream_index = video ? recorder->video_stream.index
+                              : recorder->audio_stream.index;
 
-    rec->stream_index = recorder->video_stream.index;
-
-    bool ok = sc_vecdeque_push(&recorder->video_queue, rec);
-    if (!ok) {
-        LOG_OOM();
-        sc_mutex_unlock(&recorder->mutex);
-        av_packet_free(&rec);
-        return SC_SINK_KO;
+    if (pending_audio) {
+        // Audio may arrive ahead of the video key frame. Keep a bounded
+        // preroll in case no key frame arrives for a long time.
+        struct sc_recorder_queue *queue = &recorder->pending_audio;
+        if (sc_vecdeque_size(queue) == SC_RECORDER_MAX_PENDING_AUDIO) {
+            AVPacket *old = sc_vecdeque_pop(queue);
+            av_packet_free(&old);
+        }
+        if (!sc_vecdeque_push(queue, rec)) {
+            LOG_OOM();
+            av_packet_free(&rec);
+            return SC_SINK_KO;
+        }
+    } else {
+        if (!sc_recorder_enqueue(recorder, rec, video)) {
+            return SC_SINK_KO;
+        }
+        sc_cond_signal(&recorder->cond);
     }
 
-    sc_cond_signal(&recorder->cond);
-
-    sc_mutex_unlock(&recorder->mutex);
     return SC_SINK_OK;
+}
+
+static enum sc_sink_result
+sc_recorder_video_packet_sink_push(struct sc_packet_sink *sink,
+                                   const AVPacket *packet) {
+    struct sc_recorder *recorder = DOWNCAST_VIDEO(sink);
+    assert(recorder->video_init);
+
+    sc_mutex_lock(&recorder->mutex);
+    enum sc_sink_result result = sc_recorder_push(recorder, packet, true);
+    sc_mutex_unlock(&recorder->mutex);
+    return result;
 }
 
 static bool
@@ -705,33 +817,9 @@ sc_recorder_audio_packet_sink_push(struct sc_packet_sink *sink,
     assert(recorder->audio_init);
 
     sc_mutex_lock(&recorder->mutex);
-
-    if (recorder->stopped) {
-        // reject any new packet
-        sc_mutex_unlock(&recorder->mutex);
-        return SC_SINK_STOPPED;
-    }
-
-    AVPacket *rec = sc_recorder_packet_ref(packet);
-    if (!rec) {
-        sc_mutex_unlock(&recorder->mutex);
-        return SC_SINK_KO;
-    }
-
-    rec->stream_index = recorder->audio_stream.index;
-
-    bool ok = sc_vecdeque_push(&recorder->audio_queue, rec);
-    if (!ok) {
-        LOG_OOM();
-        sc_mutex_unlock(&recorder->mutex);
-        av_packet_free(&rec);
-        return SC_SINK_KO;
-    }
-
-    sc_cond_signal(&recorder->cond);
-
+    enum sc_sink_result result = sc_recorder_push(recorder, packet, false);
     sc_mutex_unlock(&recorder->mutex);
-    return SC_SINK_OK;
+    return result;
 }
 
 static void
@@ -788,6 +876,13 @@ sc_recorder_init(struct sc_recorder *recorder, const char *filename,
     sc_vecdeque_init(&recorder->video_queue);
     sc_vecdeque_init(&recorder->audio_queue);
     recorder->stopped = false;
+    recorder->idle_duration = 0;
+    recorder->pause_state = SC_RECORDER_RECORDING;
+    recorder->latest_pts = AV_NOPTS_VALUE;
+    recorder->pause_pts = AV_NOPTS_VALUE;
+    recorder->resume_pts = AV_NOPTS_VALUE;
+    recorder->pts_offset = 0;
+    sc_vecdeque_init(&recorder->pending_audio);
 
     recorder->video_init = false;
     recorder->audio_init = false;
@@ -853,6 +948,35 @@ sc_recorder_start(struct sc_recorder *recorder) {
     return true;
 }
 
+bool
+sc_recorder_toggle_pause(struct sc_recorder *recorder) {
+    sc_mutex_lock(&recorder->mutex);
+    bool request_key_frame = false;
+    if (recorder->pause_state != SC_RECORDER_PAUSED) {
+        recorder->pause_date = sc_tick_now();
+        recorder->pause_state = SC_RECORDER_PAUSED;
+        sc_recorder_queue_clear(&recorder->pending_audio);
+        LOGI("Recording paused");
+    } else if (recorder->pause_pts == AV_NOPTS_VALUE) {
+        // No packet was skipped, so there is no broken reference chain.
+        // Use the local clock since there are no timestamps during the gap.
+        if (recorder->latest_pts != AV_NOPTS_VALUE) {
+            sc_tick duration = sc_tick_now() - recorder->pause_date;
+            recorder->idle_duration += SC_TICK_TO_US(duration);
+        }
+        recorder->pause_state = SC_RECORDER_RECORDING;
+        LOGI("Recording resumed");
+    } else {
+        recorder->pause_state = SC_RECORDER_RESUMING;
+        if (recorder->video) {
+            request_key_frame = true;
+            LOGI("Waiting for a key frame to resume recording");
+        }
+    }
+    sc_mutex_unlock(&recorder->mutex);
+    return request_key_frame;
+}
+
 void
 sc_recorder_stop(struct sc_recorder *recorder) {
     sc_mutex_lock(&recorder->mutex);
@@ -870,6 +994,8 @@ void
 sc_recorder_destroy(struct sc_recorder *recorder) {
     sc_vecdeque_destroy(&recorder->video_queue);
     sc_vecdeque_destroy(&recorder->audio_queue);
+    sc_recorder_queue_clear(&recorder->pending_audio);
+    sc_vecdeque_destroy(&recorder->pending_audio);
     sc_cond_destroy(&recorder->cond);
     sc_mutex_destroy(&recorder->mutex);
     free(recorder->filename);
