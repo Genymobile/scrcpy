@@ -835,6 +835,9 @@ void
 sc_screen_hide_window(struct sc_screen *screen) {
     sc_sdl_hide_window(screen->window);
     screen->window_shown = false;
+
+    // On Wayland, the request might not be sent until events are pumped
+    SDL_PumpEvents();
 }
 
 void
