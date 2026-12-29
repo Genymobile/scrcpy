@@ -96,11 +96,29 @@ static void test_adb_devices_daemon_start_mixed(void) {
     assert(!strcmp("0123456789abcdef", device->serial));
     assert(!strcmp("unauthorized", device->state));
     assert(!device->model);
+    assert(!device->transport_id);
 
     device = &vec.data[1];
     assert(!strcmp("87654321", device->serial));
     assert(!strcmp("device", device->state));
     assert(!strcmp("MyModel", device->model));
+
+    sc_adb_devices_destroy(&vec);
+}
+
+static void test_adb_devices_same_serial(void) {
+    char output[] =
+        "List of devices attached\n"
+        "0123456789abcdef\tdevice usb:2-1 model:A transport_id:7\n"
+        "0123456789abcdef\tdevice usb:2-2 model:B transport_id:42\n";
+
+    struct sc_vec_adb_devices vec = SC_VECTOR_INITIALIZER;
+    bool ok = sc_adb_parse_devices(output, &vec);
+    assert(ok);
+    assert(vec.size == 2);
+    assert(!strcmp(vec.data[0].serial, vec.data[1].serial));
+    assert(!strcmp(vec.data[0].transport_id, "7"));
+    assert(!strcmp(vec.data[1].transport_id, "42"));
 
     sc_adb_devices_destroy(&vec);
 }
@@ -385,6 +403,7 @@ int main(int argc, char *argv[]) {
     test_adb_devices_daemon_start();
     test_adb_devices_daemon_start_mixed();
     test_adb_devices_without_eol();
+    test_adb_devices_same_serial();
     test_adb_devices_without_header();
     test_adb_devices_corrupted();
     test_adb_devices_spaces();

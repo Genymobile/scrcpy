@@ -97,6 +97,7 @@ _scrcpy() {
         --tcpip
         --tcpip=
         --time-limit=
+        --transport-id=
         --tunnel-host=
         --tunnel-port=
         --v4l2-buffer=
@@ -236,6 +237,7 @@ _scrcpy() {
         |--screen-off-timeout \
         |--start-app \
         |--time-limit \
+        |--transport-id \
         |--tunnel-host \
         |--tunnel-port \
         |--v4l2-buffer \

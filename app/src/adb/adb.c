@@ -25,6 +25,8 @@
  *         { sc_adb_get_executable(), "shell", "echo", "hello", NULL };
  */
 #define SC_ADB_COMMAND(...) { sc_adb_get_executable(), __VA_ARGS__, NULL }
+#define SC_ADB_DEVICE_COMMAND(target, ...) \
+    SC_ADB_COMMAND((target).option, (target).value, __VA_ARGS__)
 
 static char *adb_executable;
 
@@ -246,8 +248,9 @@ sc_adb_kill_server(struct sc_intr *intr, unsigned flags) {
 }
 
 bool
-sc_adb_forward(struct sc_intr *intr, const char *serial, uint16_t local_port,
-               const char *device_socket_name, unsigned flags) {
+sc_adb_forward(struct sc_intr *intr, struct sc_adb_target target,
+               uint16_t local_port, const char *device_socket_name,
+               unsigned flags) {
     char local[4 + 5 + 1]; // tcp:PORT
     char remote[108 + 14 + 1]; // localabstract:NAME
 
@@ -261,32 +264,32 @@ sc_adb_forward(struct sc_intr *intr, const char *serial, uint16_t local_port,
         return false;
     }
 
-    assert(serial);
+    assert(target.value);
     const char *const argv[] =
-        SC_ADB_COMMAND("-s", serial, "forward", local, remote);
+        SC_ADB_DEVICE_COMMAND(target, "forward", local, remote);
 
     sc_pid pid = sc_adb_execute(argv, flags);
     return process_check_success_intr(intr, pid, "adb forward", flags);
 }
 
 bool
-sc_adb_forward_remove(struct sc_intr *intr, const char *serial,
+sc_adb_forward_remove(struct sc_intr *intr, struct sc_adb_target target,
                       uint16_t local_port, unsigned flags) {
     char local[4 + 5 + 1]; // tcp:PORT
     int r = snprintf(local, sizeof(local), "tcp:%" PRIu16, local_port);
     assert(r >= 0 && (size_t) r < sizeof(local));
     (void) r;
 
-    assert(serial);
+    assert(target.value);
     const char *const argv[] =
-        SC_ADB_COMMAND("-s", serial, "forward", "--remove", local);
+        SC_ADB_DEVICE_COMMAND(target, "forward", "--remove", local);
 
     sc_pid pid = sc_adb_execute(argv, flags);
     return process_check_success_intr(intr, pid, "adb forward --remove", flags);
 }
 
 bool
-sc_adb_reverse(struct sc_intr *intr, const char *serial,
+sc_adb_reverse(struct sc_intr *intr, struct sc_adb_target target,
                const char *device_socket_name, uint16_t local_port,
                unsigned flags) {
     char local[4 + 5 + 1]; // tcp:PORT
@@ -301,16 +304,16 @@ sc_adb_reverse(struct sc_intr *intr, const char *serial,
         return false;
     }
 
-    assert(serial);
+    assert(target.value);
     const char *const argv[] =
-        SC_ADB_COMMAND("-s", serial, "reverse", remote, local);
+        SC_ADB_DEVICE_COMMAND(target, "reverse", remote, local);
 
     sc_pid pid = sc_adb_execute(argv, flags);
     return process_check_success_intr(intr, pid, "adb reverse", flags);
 }
 
 bool
-sc_adb_reverse_remove(struct sc_intr *intr, const char *serial,
+sc_adb_reverse_remove(struct sc_intr *intr, struct sc_adb_target target,
                       const char *device_socket_name, unsigned flags) {
     char remote[108 + 14 + 1]; // localabstract:NAME
     int r = snprintf(remote, sizeof(remote), "localabstract:%s",
@@ -320,20 +323,20 @@ sc_adb_reverse_remove(struct sc_intr *intr, const char *serial,
         return false;
     }
 
-    assert(serial);
+    assert(target.value);
     const char *const argv[] =
-        SC_ADB_COMMAND("-s", serial, "reverse", "--remove", remote);
+        SC_ADB_DEVICE_COMMAND(target, "reverse", "--remove", remote);
 
     sc_pid pid = sc_adb_execute(argv, flags);
     return process_check_success_intr(intr, pid, "adb reverse --remove", flags);
 }
 
 bool
-sc_adb_push(struct sc_intr *intr, const char *serial, const char *local,
-            const char *remote, unsigned flags) {
-    assert(serial);
+sc_adb_push(struct sc_intr *intr, struct sc_adb_target target,
+            const char *local, const char *remote, unsigned flags) {
+    assert(target.value);
     const char *const argv[] =
-        SC_ADB_COMMAND("-s", serial, "push", local, remote);
+        SC_ADB_DEVICE_COMMAND(target, "push", local, remote);
 
     sc_pid pid = sc_adb_execute(argv, flags);
 
@@ -341,11 +344,11 @@ sc_adb_push(struct sc_intr *intr, const char *serial, const char *local,
 }
 
 bool
-sc_adb_install(struct sc_intr *intr, const char *serial, const char *local,
-               unsigned flags) {
-    assert(serial);
+sc_adb_install(struct sc_intr *intr, struct sc_adb_target target,
+               const char *local, unsigned flags) {
+    assert(target.value);
     const char *const argv[] =
-        SC_ADB_COMMAND("-s", serial, "install", "-r", local);
+        SC_ADB_DEVICE_COMMAND(target, "install", "-r", local);
 
     sc_pid pid = sc_adb_execute(argv, flags);
 
@@ -353,16 +356,16 @@ sc_adb_install(struct sc_intr *intr, const char *serial, const char *local,
 }
 
 bool
-sc_adb_tcpip(struct sc_intr *intr, const char *serial, uint16_t port,
+sc_adb_tcpip(struct sc_intr *intr, struct sc_adb_target target, uint16_t port,
              unsigned flags) {
     char port_string[5 + 1];
     int r = snprintf(port_string, sizeof(port_string), "%" PRIu16, port);
     assert(r >= 0 && (size_t) r < sizeof(port_string));
     (void) r;
 
-    assert(serial);
+    assert(target.value);
     const char *const argv[] =
-        SC_ADB_COMMAND("-s", serial, "tcpip", port_string);
+        SC_ADB_DEVICE_COMMAND(target, "tcpip", port_string);
 
     sc_pid pid = sc_adb_execute(argv, flags);
     return process_check_success_intr(intr, pid, "adb tcpip", flags);
@@ -500,6 +503,9 @@ sc_adb_accept_device(const struct sc_adb_device *device,
                 }
             }
             return !strcmp(selector->serial, device->serial);
+        case SC_ADB_DEVICE_SELECT_TRANSPORT_ID:
+            return device->transport_id
+                && !strcmp(selector->transport_id, device->transport_id);
         case SC_ADB_DEVICE_SELECT_USB:
             return sc_adb_device_get_type(device->serial) ==
                     SC_ADB_DEVICE_TYPE_USB;
@@ -544,8 +550,10 @@ sc_adb_devices_log(enum sc_log_level level, struct sc_adb_device *devices,
             sc_adb_device_get_type(d->serial) == SC_ADB_DEVICE_TYPE_USB;
         const char *type = is_usb ? "  (usb)"
                                   : "(tcpip)";
-        LOG(level, "    %s %s  %-20s  %16s  %s",
-             selection, type, d->serial, d->state, d->model ? d->model : "");
+        LOG(level, "    %s %s  %-20s  %16s  %s%s%s",
+             selection, type, d->serial, d->state, d->model ? d->model : "",
+             d->transport_id ? " transport_id:" : "",
+             d->transport_id ? d->transport_id : "");
     }
 }
 
@@ -601,6 +609,10 @@ sc_adb_select_device(struct sc_intr *intr,
                 assert(selector->serial);
                 LOGE("Could not find ADB device %s:", selector->serial);
                 break;
+            case SC_ADB_DEVICE_SELECT_TRANSPORT_ID:
+                LOGE("Could not find ADB device with transport ID %s:",
+                     selector->transport_id);
+                break;
             case SC_ADB_DEVICE_SELECT_USB:
                 LOGE("Could not find any ADB device over USB:");
                 break;
@@ -627,6 +639,10 @@ sc_adb_select_device(struct sc_intr *intr,
                 LOGE("Multiple (%" SC_PRIsizet ") ADB devices with serial %s:",
                      sel_count, selector->serial);
                 break;
+            case SC_ADB_DEVICE_SELECT_TRANSPORT_ID:
+                LOGE("Multiple (%" SC_PRIsizet ") ADB devices with transport "
+                     "ID %s:", sel_count, selector->transport_id);
+                break;
             case SC_ADB_DEVICE_SELECT_USB:
                 LOGE("Multiple (%" SC_PRIsizet ") ADB devices over USB:",
                      sel_count);
@@ -640,8 +656,8 @@ sc_adb_select_device(struct sc_intr *intr,
                 break;
         }
         sc_adb_devices_log(SC_LOG_LEVEL_ERROR, vec.data, vec.size);
-        LOGE("Select a device via -s (--serial), -d (--select-usb) or -e "
-             "(--select-tcpip)");
+        LOGE("Select a device via -s (--serial), --transport-id, "
+             "-d (--select-usb) or -e (--select-tcpip)");
         sc_adb_devices_destroy(&vec);
         return false;
     }
@@ -665,11 +681,11 @@ sc_adb_select_device(struct sc_intr *intr,
 }
 
 char *
-sc_adb_getprop(struct sc_intr *intr, const char *serial, const char *prop,
-               unsigned flags) {
-    assert(serial);
+sc_adb_getprop(struct sc_intr *intr, struct sc_adb_target target,
+               const char *prop, unsigned flags) {
+    assert(target.value);
     const char *const argv[] =
-        SC_ADB_COMMAND("-s", serial, "shell", "getprop", prop);
+        SC_ADB_DEVICE_COMMAND(target, "shell", "getprop", prop);
 
     sc_pipe pout;
     sc_pid pid = sc_adb_execute_p(argv, flags, &pout);
@@ -700,10 +716,11 @@ sc_adb_getprop(struct sc_intr *intr, const char *serial, const char *prop,
 }
 
 char *
-sc_adb_get_device_ip(struct sc_intr *intr, const char *serial, unsigned flags) {
-    assert(serial);
+sc_adb_get_device_ip(struct sc_intr *intr, struct sc_adb_target target,
+                     unsigned flags) {
+    assert(target.value);
     const char *const argv[] =
-        SC_ADB_COMMAND("-s", serial, "shell", "ip", "route");
+        SC_ADB_DEVICE_COMMAND(target, "shell", "ip", "route");
 
     sc_pipe pout;
     sc_pid pid = sc_adb_execute_p(argv, flags, &pout);
@@ -742,9 +759,10 @@ sc_adb_get_device_ip(struct sc_intr *intr, const char *serial, unsigned flags) {
 }
 
 uint16_t
-sc_adb_get_device_sdk_version(struct sc_intr *intr, const char *serial) {
+sc_adb_get_device_sdk_version(struct sc_intr *intr,
+                              struct sc_adb_target target) {
     char *sdk_version =
-        sc_adb_getprop(intr, serial, "ro.build.version.sdk", SC_ADB_SILENT);
+        sc_adb_getprop(intr, target, "ro.build.version.sdk", SC_ADB_SILENT);
     if (!sdk_version) {
         return 0;
     }

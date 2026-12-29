@@ -390,6 +390,7 @@ scrcpy(struct scrcpy_options *options) {
     struct sc_server_params params = {
         .scid = scid,
         .req_serial = options->serial,
+        .transport_id = options->transport_id,
         .select_usb = options->select_usb,
         .select_tcpip = options->select_tcpip,
         .log_level = options->log_level,
@@ -556,14 +557,11 @@ scrcpy(struct scrcpy_options *options) {
         set_terminal_title_with_prefix(window_title);
     }
 
-    const char *serial = s->server.serial;
-    assert(serial);
-
     struct sc_file_pusher *fp = NULL;
 
     if (options->window && options->control) {
-        if (!sc_file_pusher_init(&s->file_pusher, &s->controller, serial,
-                                 options->push_target)) {
+        if (!sc_file_pusher_init(&s->file_pusher, &s->controller,
+                                 s->server.target, options->push_target)) {
             goto end;
         }
         fp = &s->file_pusher;
@@ -664,6 +662,7 @@ scrcpy(struct scrcpy_options *options) {
                 goto end;
             }
 
+            const char *serial = s->server.serial;
             assert(serial);
             struct sc_usb_device usb_device;
             ok = sc_usb_select_device(&s->usb, serial, &usb_device);

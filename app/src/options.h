@@ -264,6 +264,7 @@ struct sc_port_range {
 
 struct scrcpy_options {
     const char *serial;
+    const char *transport_id;
     const char *crop;
     const char *record_filename;
     const char *window_title;

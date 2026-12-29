@@ -27,13 +27,23 @@ sc_adb_get_executable(void);
 enum sc_adb_device_selector_type {
     SC_ADB_DEVICE_SELECT_ALL,
     SC_ADB_DEVICE_SELECT_SERIAL,
+    SC_ADB_DEVICE_SELECT_TRANSPORT_ID,
     SC_ADB_DEVICE_SELECT_USB,
     SC_ADB_DEVICE_SELECT_TCPIP,
 };
 
 struct sc_adb_device_selector {
     enum sc_adb_device_selector_type type;
-    const char *serial;
+    union {
+        const char *serial;
+        const char *transport_id;
+    };
+};
+
+// Arguments to address a specific device once it has been selected.
+struct sc_adb_target {
+    const char *option; // "-s" or "-t"
+    const char *value; // serial or transport ID
 };
 
 sc_pid
@@ -46,35 +56,36 @@ bool
 sc_adb_kill_server(struct sc_intr *intr, unsigned flags);
 
 bool
-sc_adb_forward(struct sc_intr *intr, const char *serial, uint16_t local_port,
-               const char *device_socket_name, unsigned flags);
+sc_adb_forward(struct sc_intr *intr, struct sc_adb_target target,
+               uint16_t local_port, const char *device_socket_name,
+               unsigned flags);
 
 bool
-sc_adb_forward_remove(struct sc_intr *intr, const char *serial,
+sc_adb_forward_remove(struct sc_intr *intr, struct sc_adb_target target,
                       uint16_t local_port, unsigned flags);
 
 bool
-sc_adb_reverse(struct sc_intr *intr, const char *serial,
+sc_adb_reverse(struct sc_intr *intr, struct sc_adb_target target,
                const char *device_socket_name, uint16_t local_port,
                unsigned flags);
 
 bool
-sc_adb_reverse_remove(struct sc_intr *intr, const char *serial,
+sc_adb_reverse_remove(struct sc_intr *intr, struct sc_adb_target target,
                       const char *device_socket_name, unsigned flags);
 
 bool
-sc_adb_push(struct sc_intr *intr, const char *serial, const char *local,
-            const char *remote, unsigned flags);
+sc_adb_push(struct sc_intr *intr, struct sc_adb_target target,
+            const char *local, const char *remote, unsigned flags);
 
 bool
-sc_adb_install(struct sc_intr *intr, const char *serial, const char *local,
-               unsigned flags);
+sc_adb_install(struct sc_intr *intr, struct sc_adb_target target,
+               const char *local, unsigned flags);
 
 /**
  * Execute `adb tcpip <port>`
  */
 bool
-sc_adb_tcpip(struct sc_intr *intr, const char *serial, uint16_t port,
+sc_adb_tcpip(struct sc_intr *intr, struct sc_adb_target target, uint16_t port,
              unsigned flags);
 
 /**
@@ -108,8 +119,8 @@ sc_adb_select_device(struct sc_intr *intr,
  * Execute `adb getprop <prop>`
  */
 char *
-sc_adb_getprop(struct sc_intr *intr, const char *serial, const char *prop,
-               unsigned flags);
+sc_adb_getprop(struct sc_intr *intr, struct sc_adb_target target,
+               const char *prop, unsigned flags);
 
 /**
  * Attempt to retrieve the device IP
@@ -118,12 +129,14 @@ sc_adb_getprop(struct sc_intr *intr, const char *serial, const char *prop,
  * caller, or NULL on error.
  */
 char *
-sc_adb_get_device_ip(struct sc_intr *intr, const char *serial, unsigned flags);
+sc_adb_get_device_ip(struct sc_intr *intr, struct sc_adb_target target,
+                     unsigned flags);
 
 /**
  * Return the device SDK version.
  */
 uint16_t
-sc_adb_get_device_sdk_version(struct sc_intr *intr, const char *serial);
+sc_adb_get_device_sdk_version(struct sc_intr *intr,
+                              struct sc_adb_target target);
 
 #endif
