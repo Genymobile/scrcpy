@@ -37,7 +37,7 @@ scrcpy --no-video --no-control
 To play audio without a window:
 
 ```bash
-# --no-video and --no-control are implied by --no-window
+# Without recording or a V4L2 sink, video capture is disabled.
 scrcpy --no-window
 # interrupt with Ctrl+C
 ```
