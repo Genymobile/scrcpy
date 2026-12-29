@@ -1,4 +1,5 @@
 #include "input_manager.h"
+#include "keymap.h"
 
 #include <assert.h>
 #include <stdlib.h>
@@ -1166,11 +1167,22 @@ void
 sc_input_manager_handle_event(struct sc_input_manager *im,
                               const SDL_Event *event) {
     switch (event->type) {
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            if (im->controller && !im->disconnected) {
+                sc_keymap_release_all(im->controller, im->screen->frame_size);
+            }
+            break;
         case SDL_EVENT_TEXT_INPUT:
             sc_input_manager_process_text_input(im, &event->text);
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
+            if (im->controller && !im->camera && !im->disconnected
+                    && sc_keymap_handle_key(im->controller,
+                                            im->screen->frame_size,
+                                            &event->key)) {
+                break;
+            }
             sc_input_manager_process_key(im, &event->key);
             break;
         case SDL_EVENT_MOUSE_MOTION:

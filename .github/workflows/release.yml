@@ -1,6 +1,9 @@
 name: Build
 
 on:
+  push:
+    branches: [master]
+  pull_request:
   workflow_dispatch:
     inputs:
       name:
@@ -8,7 +11,7 @@ on:
 
 env:
   # $VERSION is used by release scripts
-  VERSION: ${{ github.event.inputs.name || github.ref_name }}
+  VERSION: ${{ github.event.inputs.name || (github.event_name == 'pull_request' && github.sha) || github.ref_name }}
 
 jobs:
   test-scrcpy-server:

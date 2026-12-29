@@ -1,3 +1,28 @@
+# AndarMapper
+
+AndarMapper by Andarstudio is a fork of [scrcpy](https://github.com/Genymobile/scrcpy) 5.2 that adds manual keyboard-to-touch mapping. The original scrcpy documentation follows below.
+
+**Features:** WASD virtual joystick, up to 8 custom keys, per-game profile files, F8 to enable/disable. One key press is one touch: no macros or automation.
+
+**Requirements and USB debugging:** as for scrcpy. Enable Developer options and USB debugging on the phone, connect it and accept the prompt.
+
+**Build:** follow [doc/build.md](doc/build.md). GitHub Actions ("Build" workflow) runs on pushes to master, pull requests and manually; download binaries from the run's Artifacts.
+
+**Profiles:** one text file per game. Positions are fractions (0 to 1) of the screen width and height; the joystick radius (up to 0.5) is a fraction of the height. Key names are SDL key names.
+
+```
+# mygame.map
+joystick 0.18 0.72 0.12
+key Space 0.90 0.70
+key R 0.80 0.85
+```
+
+Run with `ANDARMAPPER_PROFILE=mygame.map scrcpy` (PowerShell: `$env:ANDARMAPPER_PROFILE="mygame.map"; .\scrcpy.exe`). Without the variable, behaviour is the same as scrcpy. To restore defaults, unset it.
+
+**Known limitations:** no mouse aim or sensitivity, no settings window or dark theme, no branding changes to the binaries, profiles load at start only. Not yet tested on a physical device. Key combinations with Alt or Super are left to scrcpy.
+
+---
+
 > [!WARNING]
 > **This GitHub repo (<https://github.com/Genymobile/scrcpy>) is the only official
 source for the project. Do not download releases from random websites, even if
