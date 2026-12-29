@@ -15,6 +15,7 @@ public class Pointer {
     private final int localId;
 
     private Point point;
+    private int displayId;
     private float pressure;
     private boolean up;
 
@@ -35,8 +36,13 @@ public class Pointer {
         return point;
     }
 
-    public void setPoint(Point point) {
+    public int getDisplayId() {
+        return displayId;
+    }
+
+    public void setPoint(Point point, int displayId) {
         this.point = point;
+        this.displayId = displayId;
     }
 
     public float getPressure() {

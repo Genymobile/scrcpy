@@ -13,7 +13,7 @@ public class PointersState {
 
     private final List<Pointer> pointers = new ArrayList<>();
 
-    private int indexOf(long id) {
+    int indexOf(long id) {
         for (int i = 0; i < pointers.size(); ++i) {
             Pointer pointer = pointers.get(i);
             if (pointer.getId() == id) {
