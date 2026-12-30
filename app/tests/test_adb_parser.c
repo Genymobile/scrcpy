@@ -352,6 +352,27 @@ static void test_get_ip_multiline_second_ok_without_cr(void) {
     free(ip);
 }
 
+static void test_get_ip_via_gateway(void) {
+    char ip_route[] = "default via 192.168.1.1 dev wlan0 proto dhcp "
+                      "src 192.168.1.42 metric 600\n";
+
+    char *ip = sc_adb_parse_device_ip(ip_route);
+    assert(ip);
+    assert(!strcmp(ip, "192.168.1.42"));
+    free(ip);
+}
+
+static void test_get_ip_skip_route_without_src(void) {
+    char ip_route[] = "192.168.2.0/24 dev wlan0 proto static scope link "
+                      "metric 100\n"
+                      "192.168.1.0/24 dev wlan0 scope link src 192.168.1.2\n";
+
+    char *ip = sc_adb_parse_device_ip(ip_route);
+    assert(ip);
+    assert(!strcmp(ip, "192.168.1.2"));
+    free(ip);
+}
+
 static void test_get_ip_no_wlan(void) {
     char ip_route[] = "192.168.1.0/24 dev rmnet  proto kernel  scope link  src "
                       "192.168.12.34\r\r\n";
@@ -401,6 +422,8 @@ int main(int argc, char *argv[]) {
     test_get_ip_multiline_first_ok();
     test_get_ip_multiline_second_ok();
     test_get_ip_multiline_second_ok_without_cr();
+    test_get_ip_via_gateway();
+    test_get_ip_skip_route_without_src();
     test_get_ip_no_wlan();
     test_get_ip_no_wlan_without_eol();
     test_get_ip_truncated();
