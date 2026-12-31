@@ -178,6 +178,11 @@ sc_control_msg_serialize(const struct sc_control_msg *msg, uint8_t *buf) {
         case SC_CONTROL_MSG_TYPE_UHID_DESTROY:
             sc_write16be(&buf[1], msg->uhid_destroy.id);
             return 3;
+        case SC_CONTROL_MSG_TYPE_UHID_SET_REPORT_REPLY:
+            sc_write16be(&buf[1], msg->uhid_set_report_reply.id);
+            sc_write32be(&buf[3], msg->uhid_set_report_reply.request_id);
+            sc_write16be(&buf[7], msg->uhid_set_report_reply.err);
+            return 9;
         case SC_CONTROL_MSG_TYPE_START_APP: {
             size_t len = write_string_tiny(&buf[1], msg->start_app.name, 255);
             return 1 + len;
@@ -327,6 +332,13 @@ sc_control_msg_log(const struct sc_control_msg *msg) {
         case SC_CONTROL_MSG_TYPE_UHID_DESTROY:
             LOG_CMSG("UHID destroy [%" PRIu16 "]", msg->uhid_destroy.id);
             break;
+        case SC_CONTROL_MSG_TYPE_UHID_SET_REPORT_REPLY:
+            LOG_CMSG("UHID set report reply [%" PRIu16 "] request=%" PRIu32
+                     " err=%" PRIu16,
+                     msg->uhid_set_report_reply.id,
+                     msg->uhid_set_report_reply.request_id,
+                     msg->uhid_set_report_reply.err);
+            break;
         case SC_CONTROL_MSG_TYPE_OPEN_HARD_KEYBOARD_SETTINGS:
             LOG_CMSG("open hard keyboard settings");
             break;
@@ -361,8 +373,11 @@ sc_control_msg_is_droppable(const struct sc_control_msg *msg) {
     // UHID_INPUT messages for this device to be invalid.
     // Cannot drop UHID_DESTROY messages either, because a further UHID_CREATE
     // with the same id may fail.
+    // Cannot drop UHID_SET_REPORT_REPLY messages, because the kernel waits for
+    // the reply to a SET_REPORT request.
     return msg->type != SC_CONTROL_MSG_TYPE_UHID_CREATE
-        && msg->type != SC_CONTROL_MSG_TYPE_UHID_DESTROY;
+        && msg->type != SC_CONTROL_MSG_TYPE_UHID_DESTROY
+        && msg->type != SC_CONTROL_MSG_TYPE_UHID_SET_REPORT_REPLY;
 }
 
 void

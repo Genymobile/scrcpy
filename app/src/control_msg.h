@@ -50,6 +50,7 @@ enum sc_control_msg_type {
     SC_CONTROL_MSG_TYPE_CAMERA_ZOOM_OUT,
     SC_CONTROL_MSG_TYPE_RESIZE_DISPLAY,
     SC_CONTROL_MSG_TYPE_SCAN_FILE,
+    SC_CONTROL_MSG_TYPE_UHID_SET_REPORT_REPLY,
 };
 
 enum sc_copy_key {
@@ -115,6 +116,11 @@ struct sc_control_msg {
         struct {
             uint16_t id;
         } uhid_destroy;
+        struct {
+            uint16_t id;
+            uint32_t request_id;
+            uint16_t err;
+        } uhid_set_report_reply;
         struct {
             char *name;
         } start_app;

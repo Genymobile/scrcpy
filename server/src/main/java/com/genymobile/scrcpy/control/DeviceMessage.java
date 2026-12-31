@@ -5,12 +5,16 @@ public final class DeviceMessage {
     public static final int TYPE_CLIPBOARD = 0;
     public static final int TYPE_ACK_CLIPBOARD = 1;
     public static final int TYPE_UHID_OUTPUT = 2;
+    public static final int TYPE_UHID_SET_REPORT = 3;
 
     private int type;
     private String text;
     private long sequence;
     private int id;
     private byte[] data;
+    private int requestId;
+    private int reportId;
+    private int reportType;
 
     private DeviceMessage() {
     }
@@ -37,6 +41,17 @@ public final class DeviceMessage {
         return event;
     }
 
+    public static DeviceMessage createUhidSetReport(int id, int requestId, int reportId, int reportType, byte[] data) {
+        DeviceMessage event = new DeviceMessage();
+        event.type = TYPE_UHID_SET_REPORT;
+        event.id = id;
+        event.requestId = requestId;
+        event.reportId = reportId;
+        event.reportType = reportType;
+        event.data = data;
+        return event;
+    }
+
     public int getType() {
         return type;
     }
@@ -55,5 +70,17 @@ public final class DeviceMessage {
 
     public byte[] getData() {
         return data;
+    }
+
+    public int getRequestId() {
+        return requestId;
+    }
+
+    public int getReportId() {
+        return reportId;
+    }
+
+    public int getReportType() {
+        return reportType;
     }
 }

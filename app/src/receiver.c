@@ -18,6 +18,16 @@ struct sc_uhid_output_task_data {
     uint8_t *data;
 };
 
+struct sc_uhid_set_report_task_data {
+    struct sc_uhid_devices *uhid_devices;
+    uint16_t id;
+    uint32_t request_id;
+    uint8_t report_id;
+    uint8_t report_type;
+    uint16_t size;
+    uint8_t *data;
+};
+
 bool
 sc_receiver_init(struct sc_receiver *receiver, sc_socket control_socket,
                  const struct sc_receiver_callbacks *cbs, void *cbs_userdata) {
@@ -72,6 +82,21 @@ task_uhid_output(void *userdata) {
     struct sc_uhid_output_task_data *data = userdata;
 
     sc_uhid_devices_process_hid_output(data->uhid_devices, data->id, data->data,
+                                       data->size);
+
+    free(data->data);
+    free(data);
+}
+
+static void
+task_uhid_set_report(void *userdata) {
+    assert(sc_thread_is_main());
+
+    struct sc_uhid_set_report_task_data *data = userdata;
+
+    sc_uhid_devices_process_set_report(data->uhid_devices, data->id,
+                                       data->request_id, data->report_id,
+                                       data->report_type, data->data,
                                        data->size);
 
     free(data->data);
@@ -155,6 +180,50 @@ process_msg(struct sc_receiver *receiver, struct sc_device_msg *msg) {
             }
 
             break;
+        case DEVICE_MSG_TYPE_UHID_SET_REPORT: {
+            if (sc_get_log_level() <= SC_LOG_LEVEL_VERBOSE) {
+                LOGV("UHID set report [%" PRIu16 "] request=%" PRIu32
+                     " report=%u type=%u size=%" PRIu16,
+                     msg->uhid_set_report.id,
+                     msg->uhid_set_report.request_id,
+                     (unsigned) msg->uhid_set_report.report_id,
+                     (unsigned) msg->uhid_set_report.report_type,
+                     msg->uhid_set_report.size);
+            }
+
+            if (!receiver->uhid_devices) {
+                LOGE("Received unexpected HID set report message");
+                sc_device_msg_destroy(msg);
+                return;
+            }
+
+            struct sc_uhid_set_report_task_data *set_report_data =
+                malloc(sizeof(*set_report_data));
+            if (!set_report_data) {
+                LOG_OOM();
+                sc_device_msg_destroy(msg);
+                return;
+            }
+
+            set_report_data->uhid_devices = receiver->uhid_devices;
+            set_report_data->id = msg->uhid_set_report.id;
+            set_report_data->request_id = msg->uhid_set_report.request_id;
+            set_report_data->report_id = msg->uhid_set_report.report_id;
+            set_report_data->report_type = msg->uhid_set_report.report_type;
+            set_report_data->size = msg->uhid_set_report.size;
+            set_report_data->data = msg->uhid_set_report.data; // take ownership
+
+            bool posted = sc_run_on_main_thread(task_uhid_set_report,
+                                                set_report_data, false);
+            if (!posted) {
+                LOGW("Could not post UHID set report to main thread");
+                free(set_report_data->data);
+                free(set_report_data);
+                return;
+            }
+
+            break;
+        }
     }
 }
 

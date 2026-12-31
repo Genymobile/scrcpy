@@ -26,6 +26,8 @@ public final class UhidManager {
     private static final int UHID_OUTPUT = 6;
     private static final int UHID_CREATE2 = 11;
     private static final int UHID_INPUT2 = 12;
+    private static final int UHID_SET_REPORT = 13;
+    private static final int UHID_SET_REPORT_REPLY = 14;
 
     // Linux: include/uapi/linux/input.h
     private static final short BUS_VIRTUAL = 0x06;
@@ -100,6 +102,11 @@ public final class UhidManager {
                                 DeviceMessage msg = DeviceMessage.createUhidOutput(id, data);
                                 sender.send(msg);
                             }
+                        } else if (type == UHID_SET_REPORT) {
+                            DeviceMessage msg = extractSetReport(id, buffer);
+                            if (msg != null) {
+                                sender.send(msg);
+                            }
                         }
                     }
                 } catch (ErrnoException | InterruptedIOException e) {
@@ -145,6 +152,44 @@ public final class UhidManager {
         byte[] data = new byte[size];
         buffer.get(data);
         return data;
+    }
+
+    private static DeviceMessage extractSetReport(int id, ByteBuffer buffer) {
+        /*
+         * struct uhid_event {
+         *     uint32_t type;
+         *     union {
+         *         // ...
+         *         struct uhid_set_report_req {
+         *             uint32_t id;
+         *             uint8_t rnum;
+         *             uint8_t rtype;
+         *             uint16_t size;
+         *             uint8_t data[UHID_DATA_MAX];
+         *         };
+         *     };
+         * } __attribute__((__packed__));
+         */
+
+        if (buffer.remaining() < 8) {
+            Ln.w("Incomplete HID set report");
+            return null;
+        }
+        int requestId = buffer.getInt();
+        int reportId = buffer.get() & 0xFF;
+        int reportType = buffer.get() & 0xFF;
+        int size = buffer.getShort() & 0xFFFF;
+        if (size > 4096) {
+            Ln.w("Incorrect HID set report size: " + size);
+            return null;
+        }
+        if (buffer.remaining() < size) {
+            Ln.w("Incomplete HID set report data");
+            return null;
+        }
+        byte[] data = new byte[size];
+        buffer.get(data);
+        return DeviceMessage.createUhidSetReport(id, requestId, reportId, reportType, data);
     }
 
     public void writeInput(int id, byte[] data) throws IOException {
@@ -229,6 +274,42 @@ public final class UhidManager {
         buf.putInt(UHID_INPUT2);
         buf.putShort((short) data.length);
         buf.put(data);
+        return buf.array();
+    }
+
+    public void writeSetReportReply(int id, int requestId, int err) throws IOException {
+        FileDescriptor fd = fds.get(id);
+        if (fd == null) {
+            Ln.w("Unknown UHID id: " + id);
+            return;
+        }
+
+        try {
+            byte[] req = buildUhidSetReportReplyReq(requestId, err);
+            Os.write(fd, req, 0, req.length);
+        } catch (ErrnoException e) {
+            throw new IOException(e);
+        }
+    }
+
+    private static byte[] buildUhidSetReportReplyReq(int requestId, int err) {
+        /*
+         * struct uhid_event {
+         *     uint32_t type;
+         *     union {
+         *         // ...
+         *         struct uhid_set_report_reply_req {
+         *             uint32_t id;
+         *             uint16_t err;
+         *         };
+         *     };
+         * } __attribute__((__packed__));
+         */
+
+        ByteBuffer buf = ByteBuffer.allocate(10).order(ByteOrder.nativeOrder());
+        buf.putInt(UHID_SET_REPORT_REPLY);
+        buf.putInt(requestId);
+        buf.putShort((short) err);
         return buf.array();
     }
 

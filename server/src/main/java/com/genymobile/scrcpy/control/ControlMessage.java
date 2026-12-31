@@ -30,6 +30,7 @@ public final class ControlMessage {
     public static final int TYPE_CAMERA_ZOOM_OUT = 20;
     public static final int TYPE_RESIZE_DISPLAY = 21;
     public static final int TYPE_SCAN_FILE = 22;
+    public static final int TYPE_UHID_SET_REPORT_REPLY = 23;
 
     public static final long SEQUENCE_INVALID = 0;
 
@@ -60,6 +61,8 @@ public final class ControlMessage {
     private int productId;
     private int width;
     private int height;
+    private int requestId;
+    private int err;
 
     private ControlMessage() {
     }
@@ -163,6 +166,15 @@ public final class ControlMessage {
         ControlMessage msg = new ControlMessage();
         msg.type = TYPE_UHID_DESTROY;
         msg.id = id;
+        return msg;
+    }
+
+    public static ControlMessage createUhidSetReportReply(int id, int requestId, int err) {
+        ControlMessage msg = new ControlMessage();
+        msg.type = TYPE_UHID_SET_REPORT_REPLY;
+        msg.id = id;
+        msg.requestId = requestId;
+        msg.err = err;
         return msg;
     }
 
@@ -285,5 +297,13 @@ public final class ControlMessage {
 
     public int getHeight() {
         return height;
+    }
+
+    public int getRequestId() {
+        return requestId;
+    }
+
+    public int getErr() {
+        return err;
     }
 }

@@ -39,6 +39,16 @@ public class DeviceMessageWriter {
                 dos.writeShort(data.length);
                 dos.write(data);
                 break;
+            case DeviceMessage.TYPE_UHID_SET_REPORT: {
+                dos.writeShort(msg.getId());
+                dos.writeInt(msg.getRequestId());
+                dos.writeByte(msg.getReportId());
+                dos.writeByte(msg.getReportType());
+                byte[] reportData = msg.getData();
+                dos.writeShort(reportData.length);
+                dos.write(reportData);
+                break;
+            }
             default:
                 throw new ControlProtocolException("Unknown event type: " + type);
         }
