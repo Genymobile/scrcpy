@@ -5,8 +5,11 @@
 If exactly one device is connected (i.e. listed by `adb devices`), then it is
 automatically selected.
 
-However, if there are multiple devices connected, you must specify the one to
-use in one of 4 ways:
+If multiple devices match in interactive window mode (i.e. without `--no-window`
+or `--list-*`), _scrcpy_ opens a device selection dialog so you can pick one
+directly.
+
+You can also specify the device to use on the command line in one of 4 ways:
  - by its serial:
    ```bash
    scrcpy --serial=0123456789abcdef

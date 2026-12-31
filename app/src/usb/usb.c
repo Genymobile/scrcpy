@@ -1,7 +1,9 @@
 #include "usb.h"
 
 #include <assert.h>
+#include <stdio.h>
 
+#include "device_picker.h"
 #include "util/log.h"
 #include "util/vector.h"
 
@@ -169,22 +171,101 @@ sc_usb_devices_log(enum sc_log_level level, struct sc_usb_device *devices,
     }
 }
 
-bool
-sc_usb_select_device(struct sc_usb *usb, const char *serial,
+static enum sc_device_picker_result
+sc_usb_pick_device(struct sc_usb_device *devices, size_t count,
+                   size_t sel_count, size_t *idx_out) {
+    if (sel_count > SC_DEVICE_PICKER_MAX_ITEMS) {
+        return SC_DEVICE_PICKER_ERROR;
+    }
+
+    size_t indices[SC_DEVICE_PICKER_MAX_ITEMS];
+    char *titles[SC_DEVICE_PICKER_MAX_ITEMS] = {0};
+    char *subtitles[SC_DEVICE_PICKER_MAX_ITEMS] = {0};
+    struct sc_device_picker_item items[SC_DEVICE_PICKER_MAX_ITEMS];
+
+    size_t n = 0;
+    enum sc_device_picker_result res = SC_DEVICE_PICKER_ERROR;
+
+    for (size_t i = 0; i < count; ++i) {
+        struct sc_usb_device *d = &devices[i];
+        if (!d->selected) {
+            continue;
+        }
+        assert(n < sel_count);
+        indices[n] = i;
+
+        const char *mfr = d->manufacturer ? d->manufacturer : "";
+        const char *prod = d->product ? d->product : "";
+        bool has_name = mfr[0] || prod[0];
+        int r;
+        if (mfr[0] && prod[0]) {
+            r = asprintf(&titles[n], "%s %s", mfr, prod);
+        } else if (prod[0]) {
+            r = asprintf(&titles[n], "%s", prod);
+        } else if (mfr[0]) {
+            r = asprintf(&titles[n], "%s", mfr);
+        } else {
+            r = asprintf(&titles[n], "%s", d->serial);
+        }
+        if (r == -1) {
+            LOG_OOM();
+            goto cleanup;
+        }
+
+        if (has_name) {
+            r = asprintf(&subtitles[n], "USB \xc2\xb7 %04x:%04x \xc2\xb7 %s",
+                         (unsigned) d->vid, (unsigned) d->pid, d->serial);
+        } else {
+            r = asprintf(&subtitles[n], "USB \xc2\xb7 %04x:%04x",
+                         (unsigned) d->vid, (unsigned) d->pid);
+        }
+        if (r == -1) {
+            LOG_OOM();
+            goto cleanup;
+        }
+
+        items[n].title = titles[n];
+        items[n].subtitle = subtitles[n];
+        ++n;
+    }
+
+    assert(n == sel_count);
+
+    size_t picked = 0;
+    res = sc_device_picker_select("scrcpy", "Select a USB device to connect:",
+                                  items, sel_count, NULL, &picked);
+    if (res == SC_DEVICE_PICKER_SELECTED) {
+        size_t chosen = indices[picked];
+        *idx_out = chosen;
+        for (size_t i = 0; i < count; ++i) {
+            devices[i].selected = (i == chosen);
+        }
+    }
+
+cleanup:
+    for (size_t i = 0; i < sel_count; ++i) {
+        free(titles[i]);
+        free(subtitles[i]);
+    }
+    return res;
+}
+
+enum sc_usb_select_result
+sc_usb_select_device(struct sc_usb *usb, const char *serial, bool interactive,
                      struct sc_usb_device *out_device) {
     struct sc_vec_usb_devices vec = SC_VECTOR_INITIALIZER;
     bool ok = sc_usb_list_devices(usb, &vec);
     if (!ok) {
         LOGE("Could not list USB devices");
-        return false;
+        return SC_USB_SELECT_ERROR;
     }
 
     if (vec.size == 0) {
         LOGE("Could not find any USB device");
-        return false;
+        return SC_USB_SELECT_ERROR;
     }
 
-    size_t sel_idx; // index of the single matching device if sel_count == 1
+    size_t sel_idx = 0; // index of the single matching device if sel_count == 1
     size_t sel_count =
         sc_usb_devices_select(vec.data, vec.size, serial, &sel_idx);
 
@@ -194,23 +275,43 @@ sc_usb_select_device(struct sc_usb *usb, const char *serial,
         LOGE("Could not find USB device %s", serial);
         sc_usb_devices_log(SC_LOG_LEVEL_ERROR, vec.data, vec.size);
         sc_usb_devices_destroy(&vec);
-        return false;
+        return SC_USB_SELECT_ERROR;
     }
 
     if (sel_count > 1) {
-        if (serial) {
-            LOGE("Multiple (%" SC_PRIsizet ") USB devices with serial %s:",
-                 sel_count, serial);
-        } else {
-            LOGE("Multiple (%" SC_PRIsizet ") USB devices:", sel_count);
+        bool selected = false;
+        if (interactive) {
+            LOGI("Multiple (%" SC_PRIsizet ") USB devices found; prompting "
+                 "user to select:", sel_count);
+            sc_usb_devices_log(SC_LOG_LEVEL_INFO, vec.data, vec.size);
+
+            enum sc_device_picker_result pick_res =
+                sc_usb_pick_device(vec.data, vec.size, sel_count, &sel_idx);
+            if (pick_res == SC_DEVICE_PICKER_CANCELED) {
+                LOGI("USB device selection canceled");
+                sc_usb_devices_destroy(&vec);
+                return SC_USB_SELECT_CANCELED;
+            }
+            if (pick_res == SC_DEVICE_PICKER_SELECTED) {
+                selected = true;
+            }
         }
-        sc_usb_devices_log(SC_LOG_LEVEL_ERROR, vec.data, vec.size);
-        LOGE("Select a device via -s (--serial)");
-        sc_usb_devices_destroy(&vec);
-        return false;
+
+        if (!selected) {
+            if (serial) {
+                LOGE("Multiple (%" SC_PRIsizet ") USB devices with serial %s:",
+                     sel_count, serial);
+            } else {
+                LOGE("Multiple (%" SC_PRIsizet ") USB devices:", sel_count);
+            }
+            sc_usb_devices_log(SC_LOG_LEVEL_ERROR, vec.data, vec.size);
+            LOGE("Select a device via -s (--serial)");
+            sc_usb_devices_destroy(&vec);
+            return SC_USB_SELECT_ERROR;
+        }
     }
 
-    assert(sel_count == 1); // sel_idx is valid only if sel_count == 1
+    assert(sel_idx < vec.size);
     struct sc_usb_device *device = &vec.data[sel_idx];
 
     LOGI("USB device found:");
@@ -219,7 +320,7 @@ sc_usb_select_device(struct sc_usb *usb, const char *serial,
     // Move device into out_device (do not destroy device)
     sc_usb_device_move(out_device, device);
     sc_usb_devices_destroy(&vec);
-    return true;
+    return SC_USB_SELECT_OK;
 }
 
 bool

@@ -94,15 +94,24 @@ sc_adb_connect(struct sc_intr *intr, const char *ip_port, unsigned flags);
 bool
 sc_adb_disconnect(struct sc_intr *intr, const char *ip_port, unsigned flags);
 
+enum sc_adb_select_result {
+    SC_ADB_SELECT_OK,
+    SC_ADB_SELECT_CANCELED,
+    SC_ADB_SELECT_ERROR,
+};
+
 /**
  * Execute `adb devices` and parse the result to select a device
  *
- * Return true if a single matching device is found, and write it to out_device.
+ * Return SC_ADB_SELECT_OK if a device is selected, and write it to out_device.
+ * If interactive is true and multiple devices match, prompt the user via a
+ * dialog; return SC_ADB_SELECT_CANCELED if the user cancels.
  */
-bool
+enum sc_adb_select_result
 sc_adb_select_device(struct sc_intr *intr,
                      const struct sc_adb_device_selector *selector,
-                     unsigned flags, struct sc_adb_device *out_device);
+                     unsigned flags, bool interactive,
+                     struct sc_adb_device *out_device);
 
 /**
  * Execute `adb getprop <prop>`

@@ -8,11 +8,13 @@
 
 #include "adb/adb_device.h"
 #include "adb/adb_parser.h"
+#include "device_picker.h"
 #include "util/env.h"
 #include "util/file.h"
 #include "util/log.h"
 #include "util/process_intr.h"
 #include "util/str.h"
+#include "util/strbuf.h"
 
 /* Convenience macro to expand:
  *
@@ -571,23 +573,155 @@ sc_adb_device_check_state(struct sc_adb_device *device,
     return false;
 }
 
-bool
+static const char *
+sc_adb_device_type_label(enum sc_adb_device_type type) {
+    switch (type) {
+        case SC_ADB_DEVICE_TYPE_USB:
+            return "USB";
+        case SC_ADB_DEVICE_TYPE_EMULATOR:
+            return "Emulator";
+        case SC_ADB_DEVICE_TYPE_TCPIP:
+            return "TCP/IP";
+        default:
+            assert(!"Unexpected ADB device type");
+            return "Unknown";
+    }
+}
+
+static char *
+sc_adb_format_model_name(const char *model) {
+    char *name = strdup(model);
+    if (!name) {
+        return NULL;
+    }
+    for (char *p = name; *p; ++p) {
+        if (*p == '_') {
+            *p = ' ';
+        }
+    }
+    return name;
+}
+
+static enum sc_device_picker_result
+sc_adb_pick_device(struct sc_intr *intr, struct sc_adb_device *devices,
+                   size_t count, size_t sel_count, size_t *idx_out) {
+    if (sel_count > SC_DEVICE_PICKER_MAX_ITEMS) {
+        return SC_DEVICE_PICKER_ERROR;
+    }
+
+    size_t indices[SC_DEVICE_PICKER_MAX_ITEMS];
+    char *titles[SC_DEVICE_PICKER_MAX_ITEMS] = {0};
+    char *subtitles[SC_DEVICE_PICKER_MAX_ITEMS] = {0};
+    struct sc_device_picker_item items[SC_DEVICE_PICKER_MAX_ITEMS];
+
+    size_t n = 0;
+    enum sc_device_picker_result res = SC_DEVICE_PICKER_ERROR;
+
+    for (size_t i = 0; i < count; ++i) {
+        struct sc_adb_device *d = &devices[i];
+        if (!d->selected) {
+            continue;
+        }
+        assert(n < sel_count);
+        indices[n] = i;
+
+        const char *type_label =
+            sc_adb_device_type_label(sc_adb_device_get_type(d->serial));
+        bool has_model = d->model && d->model[0];
+        bool online = !strcmp("device", d->state);
+
+        titles[n] = has_model ? sc_adb_format_model_name(d->model)
+                              : strdup(d->serial);
+        if (!titles[n]) {
+            LOG_OOM();
+            goto cleanup;
+        }
+
+        char *android_ver = NULL;
+        if (online) {
+            android_ver = sc_adb_getprop(intr, d->serial,
+                                         "ro.build.version.release",
+                                         SC_ADB_SILENT);
+            if (intr && sc_intr_is_interrupted(intr)) {
+                free(android_ver);
+                res = SC_DEVICE_PICKER_CANCELED;
+                goto cleanup;
+            }
+        }
+
+        struct sc_strbuf sub;
+        if (!sc_strbuf_init(&sub, 64)) {
+            free(android_ver);
+            LOG_OOM();
+            goto cleanup;
+        }
+
+        bool ok = sc_strbuf_append_str(&sub, type_label);
+        if (ok && android_ver && android_ver[0]) {
+            ok = sc_strbuf_append_staticstr(&sub, " \xc2\xb7 Android ")
+                 && sc_strbuf_append_str(&sub, android_ver);
+        }
+        free(android_ver);
+
+        if (ok && has_model) {
+            ok = sc_strbuf_append_staticstr(&sub, " \xc2\xb7 ")
+                 && sc_strbuf_append_str(&sub, d->serial);
+        }
+        if (ok && !online) {
+            ok = sc_strbuf_append_staticstr(&sub, " \xc2\xb7 ")
+                 && sc_strbuf_append_str(&sub, d->state);
+        }
+        if (!ok) {
+            free(sub.s);
+            LOG_OOM();
+            goto cleanup;
+        }
+
+        subtitles[n] = sub.s;
+        items[n].title = titles[n];
+        items[n].subtitle = subtitles[n];
+        ++n;
+    }
+
+    assert(n == sel_count);
+
+    size_t picked = 0;
+    res = sc_device_picker_select("scrcpy", "Select a device to connect:",
+                                  items, sel_count, intr, &picked);
+    if (res == SC_DEVICE_PICKER_SELECTED) {
+        size_t chosen = indices[picked];
+        *idx_out = chosen;
+        for (size_t i = 0; i < count; ++i) {
+            devices[i].selected = (i == chosen);
+        }
+    }
+
+cleanup:
+    for (size_t i = 0; i < sel_count; ++i) {
+        free(titles[i]);
+        free(subtitles[i]);
+    }
+    return res;
+}
+
+enum sc_adb_select_result
 sc_adb_select_device(struct sc_intr *intr,
                      const struct sc_adb_device_selector *selector,
-                     unsigned flags, struct sc_adb_device *out_device) {
+                     unsigned flags, bool interactive,
+                     struct sc_adb_device *out_device) {
     struct sc_vec_adb_devices vec = SC_VECTOR_INITIALIZER;
     bool ok = sc_adb_list_devices(intr, flags, &vec);
     if (!ok) {
         LOGE("Could not list ADB devices");
-        return false;
+        return SC_ADB_SELECT_ERROR;
     }
 
     if (vec.size == 0) {
         LOGE("Could not find any ADB device");
-        return false;
+        return SC_ADB_SELECT_ERROR;
     }
 
-    size_t sel_idx; // index of the single matching device if sel_count == 1
+    size_t sel_idx = 0; // index of the single matching device if sel_count == 1
     size_t sel_count =
         sc_adb_devices_select(vec.data, vec.size, selector, &sel_idx);
 
@@ -614,45 +748,66 @@ sc_adb_select_device(struct sc_intr *intr,
 
         sc_adb_devices_log(SC_LOG_LEVEL_ERROR, vec.data, vec.size);
         sc_adb_devices_destroy(&vec);
-        return false;
+        return SC_ADB_SELECT_ERROR;
     }
 
     if (sel_count > 1) {
-        switch (selector->type) {
-            case SC_ADB_DEVICE_SELECT_ALL:
-                LOGE("Multiple (%" SC_PRIsizet ") ADB devices:", sel_count);
-                break;
-            case SC_ADB_DEVICE_SELECT_SERIAL:
-                assert(selector->serial);
-                LOGE("Multiple (%" SC_PRIsizet ") ADB devices with serial %s:",
-                     sel_count, selector->serial);
-                break;
-            case SC_ADB_DEVICE_SELECT_USB:
-                LOGE("Multiple (%" SC_PRIsizet ") ADB devices over USB:",
-                     sel_count);
-                break;
-            case SC_ADB_DEVICE_SELECT_TCPIP:
-                LOGE("Multiple (%" SC_PRIsizet ") ADB devices over TCP/IP:",
-                     sel_count);
-                break;
-            default:
-                assert(!"Unexpected selector type");
-                break;
+        bool selected = false;
+        if (interactive) {
+            LOGI("Multiple (%" SC_PRIsizet ") ADB devices found; prompting "
+                 "user to select:", sel_count);
+            sc_adb_devices_log(SC_LOG_LEVEL_INFO, vec.data, vec.size);
+
+            enum sc_device_picker_result pick_res =
+                sc_adb_pick_device(intr, vec.data, vec.size, sel_count,
+                                   &sel_idx);
+            if (pick_res == SC_DEVICE_PICKER_CANCELED) {
+                LOGI("Device selection canceled");
+                sc_adb_devices_destroy(&vec);
+                return SC_ADB_SELECT_CANCELED;
+            }
+            if (pick_res == SC_DEVICE_PICKER_SELECTED) {
+                selected = true;
+            }
         }
-        sc_adb_devices_log(SC_LOG_LEVEL_ERROR, vec.data, vec.size);
-        LOGE("Select a device via -s (--serial), -d (--select-usb) or -e "
-             "(--select-tcpip)");
-        sc_adb_devices_destroy(&vec);
-        return false;
+
+        if (!selected) {
+            switch (selector->type) {
+                case SC_ADB_DEVICE_SELECT_ALL:
+                    LOGE("Multiple (%" SC_PRIsizet ") ADB devices:", sel_count);
+                    break;
+                case SC_ADB_DEVICE_SELECT_SERIAL:
+                    assert(selector->serial);
+                    LOGE("Multiple (%" SC_PRIsizet ") ADB devices with serial "
+                         "%s:", sel_count, selector->serial);
+                    break;
+                case SC_ADB_DEVICE_SELECT_USB:
+                    LOGE("Multiple (%" SC_PRIsizet ") ADB devices over USB:",
+                         sel_count);
+                    break;
+                case SC_ADB_DEVICE_SELECT_TCPIP:
+                    LOGE("Multiple (%" SC_PRIsizet ") ADB devices over TCP/IP:",
+                         sel_count);
+                    break;
+                default:
+                    assert(!"Unexpected selector type");
+                    break;
+            }
+            sc_adb_devices_log(SC_LOG_LEVEL_ERROR, vec.data, vec.size);
+            LOGE("Select a device via -s (--serial), -d (--select-usb) or -e "
+                 "(--select-tcpip)");
+            sc_adb_devices_destroy(&vec);
+            return SC_ADB_SELECT_ERROR;
+        }
     }
 
-    assert(sel_count == 1); // sel_idx is valid only if sel_count == 1
+    assert(sel_idx < vec.size);
     struct sc_adb_device *device = &vec.data[sel_idx];
 
     ok = sc_adb_device_check_state(device, vec.data, vec.size);
     if (!ok) {
         sc_adb_devices_destroy(&vec);
-        return false;
+        return SC_ADB_SELECT_ERROR;
     }
 
     LOGI("ADB device found:");
@@ -661,7 +816,7 @@ sc_adb_select_device(struct sc_intr *intr,
     // Move devics into out_device (do not destroy device)
     sc_adb_device_move(out_device, device);
     sc_adb_devices_destroy(&vec);
-    return true;
+    return SC_ADB_SELECT_OK;
 }
 
 char *

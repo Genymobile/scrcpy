@@ -63,8 +63,14 @@ sc_usb_init(struct sc_usb *usb);
 void
 sc_usb_destroy(struct sc_usb *usb);
 
-bool
-sc_usb_select_device(struct sc_usb *usb, const char *serial,
+enum sc_usb_select_result {
+    SC_USB_SELECT_OK,
+    SC_USB_SELECT_CANCELED,
+    SC_USB_SELECT_ERROR,
+};
+
+enum sc_usb_select_result
+sc_usb_select_device(struct sc_usb *usb, const char *serial, bool interactive,
                      struct sc_usb_device *out_device);
 
 bool

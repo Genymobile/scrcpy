@@ -77,6 +77,7 @@ struct sc_server_params {
     bool keep_active;
     bool flex_display;
     bool ignore_video_encoder_constraints;
+    bool interactive_device_selection;
     uint8_t list;
 };
 
@@ -112,6 +113,14 @@ struct sc_server_callbacks {
      * called.
      */
     void (*on_connection_failed)(struct sc_server *server, void *userdata);
+
+    /**
+     * Called when the user canceled device selection before connecting
+     *
+     * If it is called, then on_connected() and on_disconnected() will never be
+     * called.
+     */
+    void (*on_connection_canceled)(struct sc_server *server, void *userdata);
 
     /**
      * Called on server connection

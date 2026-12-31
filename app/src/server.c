@@ -1012,8 +1012,13 @@ run_server(void *data) {
             }
         }
         struct sc_adb_device device;
-        ok = sc_adb_select_device(&server->intr, &selector, 0, &device);
-        if (!ok) {
+        enum sc_adb_select_result select_res =
+            sc_adb_select_device(&server->intr, &selector, 0,
+                                 params->interactive_device_selection, &device);
+        if (select_res == SC_ADB_SELECT_CANCELED) {
+            goto error_connection_canceled;
+        }
+        if (select_res != SC_ADB_SELECT_OK) {
             goto error_connection_failed;
         }
 
@@ -1172,6 +1177,12 @@ run_server(void *data) {
 
     sc_process_close(pid);
 
+    return 0;
+
+error_connection_canceled:
+    if (server->cbs->on_connection_canceled) {
+        server->cbs->on_connection_canceled(server, server->cbs_userdata);
+    }
     return 0;
 
 error_connection_failed:
