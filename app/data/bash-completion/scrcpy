@@ -1,5 +1,5 @@
 _scrcpy() {
-    local cur prev words cword
+    local cur prev words cword split
     local opts="
         --always-on-top
         --angle=
@@ -170,9 +170,14 @@ _scrcpy() {
             COMPREPLY=($(compgen -W '0 90 180 270' -- "$cur"))
             return
             ;;
-        --pause-on-exit)
-            COMPREPLY=($(compgen -W 'true false if-error' -- "$cur"))
-            return
+        --new-display|--pause-on-exit|--tcpip)
+            # Optional arguments must be attached with '='.
+            if [[ $split == true ]]; then
+                if [[ $prev == --pause-on-exit ]]; then
+                    COMPREPLY=($(compgen -W 'true false if-error' -- "$cur"))
+                fi
+                return
+            fi
             ;;
         -r|--record)
             COMPREPLY=($(compgen -f -- "$cur"))
@@ -230,7 +235,6 @@ _scrcpy() {
         |--max-fps \
         |-m|--max-size \
         |--mouse-bind \
-        |--new-display \
         |-p|--port \
         |--push-target \
         |--screen-off-timeout \
@@ -244,7 +248,6 @@ _scrcpy() {
         |--video-buffer \
         |--video-codec-options \
         |--video-encoder \
-        |--tcpip \
         |--window-title \
         |--window-x \
         |--window-y \
