@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <SDL3/SDL.h>
-
+#include "adb/adb.h"
 #include "audio_player.h"
 #include "controller.h"
 #include "decoder.h"
@@ -437,7 +437,6 @@ scrcpy(struct scrcpy_options *options) {
         .tcpip_dst = options->tcpip_dst,
         .cleanup = options->cleanup,
         .power_on = options->power_on,
-        .kill_adb_on_close = options->kill_adb_on_close,
         .camera_high_speed = options->camera_high_speed,
         .camera_torch = options->camera_torch,
         .camera_zoom = options->camera_zoom,
@@ -1185,6 +1184,14 @@ end:
 
     if (server_started) {
         sc_server_join(&s->server);
+    }
+
+    if (options->kill_adb_on_close) {
+        LOGI("Killing adb server...");;
+        // Must be called before sc_server_destroy(), because it calls
+        // sc_adb_destroy().
+        // uninterruptible (intr == NULL), but in practice it's very quick
+        sc_adb_kill_server(NULL, SC_ADB_SILENT);
     }
 
     sc_server_destroy(&s->server);

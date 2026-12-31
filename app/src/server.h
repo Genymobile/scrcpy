@@ -69,7 +69,6 @@ struct sc_server_params {
     bool select_tcpip;
     bool cleanup;
     bool power_on;
-    bool kill_adb_on_close;
     bool camera_high_speed;
     bool camera_torch;
     bool vd_destroy_content;
