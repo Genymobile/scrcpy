@@ -472,9 +472,12 @@ static int
 run_recorder(void *data) {
     struct sc_recorder *recorder = data;
 
-    // Recording is a background task
-    bool ok = sc_thread_set_priority(SC_THREAD_PRIORITY_LOW);
-    (void) ok; // We don't care if it worked
+    // Keep the default priority for non-seekable outputs (e.g. a named
+    // pipe), which may feed a live consumer.
+    if (recorder->ctx->pb->seekable & AVIO_SEEKABLE_NORMAL) {
+        bool ok = sc_thread_set_priority(SC_THREAD_PRIORITY_LOW);
+        (void) ok; // We don't care if it worked
+    }
 
     bool success = sc_recorder_record(recorder);
 
