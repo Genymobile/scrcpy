@@ -1,0 +1,2 @@
+#include <winuser.h>
+1 24 "windows.manifest"
