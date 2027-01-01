@@ -19,6 +19,22 @@ bool
 sc_term_get_size(unsigned *rows, unsigned *cols);
 
 /**
+ * Return a copy of `title` with control characters removed
+ *
+ * C0 control characters, DEL and UTF-8 encoded C1 control characters are
+ * stripped.
+ *
+ * The title may contain a device-provided name, which must not be able to
+ * inject terminal escape sequences (for example to terminate the OSC 0
+ * sequence emitted by sc_term_set_title() and start another one).
+ *
+ * Return NULL on allocation failure. The returned string must be freed by
+ * the caller.
+ */
+char *
+sc_term_sanitize_title(const char *title);
+
+/**
  * Set the terminal tab/window title
  */
 void

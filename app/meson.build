@@ -323,6 +323,13 @@ if get_option('buildtype') == 'debug'
             'src/util/str.c',
             'src/util/strbuf.c',
         ]],
+        ['test_term', [
+            'tests/test_term.c',
+            'src/util/log.c',
+            'src/util/str.c',
+            'src/util/strbuf.c',
+            'src/util/term.c',
+        ]],
         ['test_timeout', [
             'tests/test_timeout.c',
             'src/util/timeout.c',
