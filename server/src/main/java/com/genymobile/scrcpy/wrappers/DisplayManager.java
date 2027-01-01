@@ -11,6 +11,7 @@ import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.content.Context;
 import android.hardware.display.VirtualDisplay;
+import android.os.Build;
 import android.os.Handler;
 import android.view.Display;
 import android.view.Surface;
@@ -151,6 +152,21 @@ public final class DisplayManager {
             return new DisplayInfo(displayId, new Size(width, height), rotation, layerStack, flags, dpi, type, name, uniqueId);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
+        }
+    }
+
+    public float getRefreshRate(int displayId) {
+        if (Build.VERSION.SDK_INT < AndroidVersions.API_23_ANDROID_6_0) {
+            return 0;
+        }
+
+        try {
+            Object displayInfo = getGetDisplayInfoMethod().invoke(manager, displayId);
+            Display.Mode mode = (Display.Mode) displayInfo.getClass().getMethod("getMode").invoke(displayInfo);
+            return mode.getRefreshRate();
+        } catch (Exception e) {
+            Ln.w("Could not get display refresh rate", e);
+            return 0;
         }
     }
 
