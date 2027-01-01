@@ -45,6 +45,8 @@ struct sc_input_manager {
     SDL_Keycode last_keycode;
     uint16_t last_mod;
 
+    uint16_t keypad_text; // keypad keys handled by text input until release
+
     uint64_t next_sequence; // used for request acknowledgements
 
     bool disconnected;
