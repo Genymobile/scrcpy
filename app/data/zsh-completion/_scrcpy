@@ -108,6 +108,7 @@ arguments=(
     {-v,--version}'[Print the version of scrcpy]'
     {-V,--verbosity=}'[Set the log level]:verbosity:(verbose debug info warn error)'
     '--vd-desktop-mode[Make the virtual display eligible for desktop mode]'
+    '--vd-enable-freeform[Temporarily enable device-wide freeform window management for a new display]'
     '--vd-name=[Set the name of the virtual display created by scrcpy]'
     '--video-buffer=[Add a buffering delay \(in milliseconds\) before displaying video frames]'
     '--video-codec=[Select the video codec]:codec:(h264 h265 av1 vp8 vp9)'

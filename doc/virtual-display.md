@@ -106,6 +106,57 @@ As a consequence, apps may be opened in floating windows.
 This option is incompatible with `--no-vd-system-decorations`.
 
 
+### Freeform window support
+
+If the launcher still ignores app icons with `--vd-desktop-mode`, the device
+may also lack freeform window support. To enable it temporarily, run the
+following command.
+
+```bash
+scrcpy --new-display --vd-enable-freeform
+```
+
+This option implies `--vd-desktop-mode` and temporarily changes the
+**device-wide** `enable_freeform_support` setting, which may reconfigure the
+main display.
+`--vd-desktop-mode` alone leaves this setting unchanged.
+
+`--vd-enable-freeform` requires Android 17 or newer, a new display with video
+and system decorations, and cleanup enabled. It is disabled by default.
+Only one session using this option may run on a device at a time. Other sessions
+and apps on the device also observe the temporary setting.
+
+With this option, scrcpy waits for WindowManager to report desktop
+support on the default display before creating the virtual display, then checks
+the new display's eligibility. If the API is unavailable, a policy blocks desktop
+mode or either display remains ineligible, scrcpy aborts startup and attempts to
+restore the setting. Even on eligible displays, launcher support varies.
+
+A separate guardian process saves the original value before changing it. After
+the session ends, it restores that value (or deletes the key if originally
+absent), unless another writer has changed it to a different value. A later
+external write of the same value cannot be distinguished. On normal exit, the
+virtual display is released before restoration. If cleanup fails or stalls,
+the server exits so Android can reclaim its display and the guardian can restore
+the setting. The guardian also handles loss of the server process, but
+**cannot restore after it is itself killed or the device restarts**. In that case,
+restore the original setting manually. Record its value before using this option.
+
+```bash
+adb shell settings get global enable_freeform_support
+# If the key was originally absent:
+adb shell settings delete global enable_freeform_support
+# Otherwise, restore the recorded original value:
+adb shell settings put global enable_freeform_support ORIGINAL_VALUE
+```
+
+This is a compatibility workaround for the desktop launch prerequisites. It does
+not change Android's launcher fallback behavior, force apps to open fullscreen,
+or isolate app tasks, focus or keyboards from the main display. In particular,
+the native launcher may restore an existing recent task on the main display
+even when the virtual display is desktop-eligible.
+
+
 ## Destroy on close
 
 By default, when the virtual display is closed, the running apps are destroyed.
