@@ -801,6 +801,7 @@ aoa_complete:
             .flex_display = options->flex_display,
             .controller = controller,
             .fp = fp,
+            .recorder = recorder_started ? &s->recorder : NULL,
             .kp = kp,
             .mp = mp,
             .gp = gp,

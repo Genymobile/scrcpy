@@ -30,6 +30,17 @@ course, not if you capture your scrcpy window and audio output on the computer).
 [packet delay variation]: https://en.wikipedia.org/wiki/Packet_delay_variation
 
 
+## Pause
+
+While recording, press <kbd>MOD</kbd>+<kbd>j</kbd> in the scrcpy window to
+pause or resume recording. Playback continues, and the paused interval is
+omitted from the file.
+
+If packets were skipped, a video recording resumes on the next key frame.
+By default, scrcpy requests a video reset to get one sooner. With
+`--no-control`, it must wait for the encoder to produce one.
+
+
 ## Format
 
 The video and audio streams are encoded on the device, but are muxed on the

@@ -314,6 +314,16 @@ if get_option('buildtype') == 'debug'
             'tests/test_orientation.c',
             'src/options.c',
         ]],
+        ['test_recorder', [
+            'tests/test_recorder.c',
+            'src/recorder.c',
+            'src/options.c',
+            'src/util/memory.c',
+            'src/util/str.c',
+            'src/util/strbuf.c',
+            'src/util/thread.c',
+            'src/util/tick.c',
+        ]],
         ['test_strbuf', [
             'tests/test_strbuf.c',
             'src/util/strbuf.c',

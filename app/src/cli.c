@@ -1128,6 +1128,10 @@ static const struct sc_shortcut shortcuts[] = {
         .text = "Unpause display",
     },
     {
+        .shortcuts = { "MOD+j" },
+        .text = "Pause or resume recording",
+    },
+    {
         .shortcuts = { "MOD+Shift+r" },
         .text = "Reset video capture/encoding",
     },
