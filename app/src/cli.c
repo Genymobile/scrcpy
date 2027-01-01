@@ -3088,8 +3088,6 @@ validate_args(struct scrcpy_cli_args *args) {
 
     if (!opts->video) {
         opts->video_playback = false;
-        // Do not power on the device on start if video capture is disabled
-        opts->power_on = false;
     }
 
     if (!opts->audio) {
@@ -3100,6 +3098,11 @@ validate_args(struct scrcpy_cli_args *args) {
             && !v4l2) {
         LOGI("No video playback, no recording, no V4L2 sink: video disabled");
         opts->video = false;
+    }
+
+    if (!opts->video) {
+        // Do not power on the device on start if video capture is disabled
+        opts->power_on = false;
     }
 
     if (opts->audio && !opts->audio_playback && !opts->record_filename) {

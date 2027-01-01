@@ -121,6 +121,23 @@ static void test_options2(void) {
     assert(opts->record_format == SC_RECORD_FORMAT_MP4);
 }
 
+static void test_headless_power_on(void) {
+    struct scrcpy_cli_args args = {.opts = scrcpy_options_default};
+    char *audio[] = {"scrcpy", "--no-window"};
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(audio), audio);
+    assert(ok);
+    assert(args.opts.control);
+    assert(args.opts.audio && !args.opts.video);
+    assert(!args.opts.power_on);
+
+    args = (struct scrcpy_cli_args) {.opts = scrcpy_options_default};
+    char *record[] = {"scrcpy", "--no-window", "--record=video.mkv"};
+    ok = scrcpy_init_from_argv(&args, ARRAY_LEN(record), record);
+    assert(ok);
+    assert(args.opts.video);
+    assert(args.opts.power_on);
+}
+
 static void test_list_options(void) {
     struct scrcpy_cli_args args = {
         .opts = scrcpy_options_default,
@@ -192,6 +209,7 @@ int main(int argc, char *argv[]) {
     test_flag_help();
     test_options();
     test_options2();
+    test_headless_power_on();
     test_list_options();
     test_parse_shortcut_mods();
     return 0;
