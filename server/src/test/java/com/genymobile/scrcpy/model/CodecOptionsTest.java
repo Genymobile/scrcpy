@@ -7,6 +7,16 @@ import java.util.List;
 
 public class CodecOptionsTest {
 
+    @Test(expected = IllegalArgumentException.class)
+    public void testEmptyKey() {
+        CodecOption.parse("=5");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testEmptyKeyWithType() {
+        CodecOption.parse(":int=5");
+    }
+
     @Test
     public void testIntegerImplicit() {
         List<CodecOption> codecOptions = CodecOption.parse("some_key=5");

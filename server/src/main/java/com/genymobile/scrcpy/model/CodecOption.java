@@ -72,9 +72,6 @@ public class CodecOption {
             throw new IllegalArgumentException("'=' expected");
         }
         String keyAndType = option.substring(0, equalSignIndex);
-        if (keyAndType.length() == 0) {
-            throw new IllegalArgumentException("Key may not be null");
-        }
 
         String key;
         String type;
@@ -86,6 +83,10 @@ public class CodecOption {
         } else {
             key = keyAndType;
             type = "int"; // assume int by default
+        }
+
+        if (key.isEmpty()) {
+            throw new IllegalArgumentException("Key may not be empty");
         }
 
         Object value;
