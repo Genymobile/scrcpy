@@ -533,6 +533,7 @@ sc_screen_init(struct sc_screen *screen,
     screen->controller = params->controller;
 
     screen->resize_pending = false;
+    screen->device_rotation_requested = false;
     screen->window_shown = false;
     screen->paused = false;
     screen->resume_frame = NULL;
@@ -905,6 +906,11 @@ sc_screen_destroy(struct sc_screen *screen) {
     }
 }
 
+static bool
+is_same_orientation(struct sc_size a, struct sc_size b) {
+    return (a.width > a.height) == (b.width > b.height);
+}
+
 static void
 resize_for_content(struct sc_screen *screen, struct sc_size old_content_size,
                    struct sc_size new_content_size) {
@@ -928,7 +934,8 @@ resize_for_content(struct sc_screen *screen, struct sc_size old_content_size,
 
 static void
 set_content_size(struct sc_screen *screen, struct sc_size old_content_size,
-                 struct sc_size new_content_size, bool resize) {
+                 struct sc_size new_content_size, bool resize,
+                 bool keep_orientation) {
     assert(screen->video);
 
     if (resize) {
@@ -937,6 +944,13 @@ set_content_size(struct sc_screen *screen, struct sc_size old_content_size,
         } else if (screen->flex_display) {
             // Force a display resize, the client cannot resize in fullscreen
             struct sc_size size = sc_screen_get_window_size(screen);
+            if (keep_orientation
+                    && !is_same_orientation(size, new_content_size)) {
+                // If an app has locked the orientation, the device would
+                // immediately rotate the display back, and so on indefinitely
+                size = sc_screen_get_optimal_size(screen, size,
+                                                  new_content_size, false);
+            }
             sc_screen_request_resize_display(screen, size.width, size.height);
         } else if (!screen->resize_pending) {
             // Store the windowed size to be able to compute the optimal size
@@ -978,7 +992,7 @@ sc_screen_set_orientation(struct sc_screen *screen,
     struct sc_size old_content_size = screen->content_size;
     screen->orientation = orientation;
     screen->content_size = new_content_size;
-    set_content_size(screen, old_content_size, new_content_size, true);
+    set_content_size(screen, old_content_size, new_content_size, true, false);
 
     LOGI("Display orientation set to %s", sc_orientation_get_name(orientation));
 
@@ -1014,8 +1028,15 @@ sc_screen_apply_frame(struct sc_screen *screen, bool can_resize) {
             sc_screen_track_resize(screen, new_content_size);
         }
 
+        // Fill the window if the user requested the rotation, but keep the
+        // orientation if it has been changed by an app
+        bool keep_orientation = !screen->device_rotation_requested;
+        if (can_resize) {
+            screen->device_rotation_requested = false;
+        }
+
         set_content_size(screen, screen->content_size, new_content_size,
-                         can_resize);
+                         can_resize, keep_orientation);
         sc_screen_update_content_rect(screen);
     }
 

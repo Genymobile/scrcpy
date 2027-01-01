@@ -84,6 +84,9 @@ struct sc_screen {
     // fullscreen (meaningful only when resize_pending is true)
     struct sc_size windowed_content_size;
 
+    // The user requested a device rotation, and no rotation has occurred since
+    bool device_rotation_requested;
+
     // client orientation
     enum sc_orientation orientation;
     // rectangle of the content (excluding black borders)
