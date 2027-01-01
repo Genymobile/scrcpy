@@ -119,7 +119,7 @@ _scrcpy() {
         --window-height=
         -x --flex-display"
 
-    _init_completion -s || return
+    _init_completion -s -n : || return
 
     case "$prev" in
         --video-codec)
@@ -201,7 +201,9 @@ _scrcpy() {
             ;;
         -s|--serial)
             # Use 'adb devices' to list serial numbers
-            COMPREPLY=($(compgen -W "$("${ADB:-adb}" devices | awk '$2 == "device" {print $1}')" -- ${cur}))
+            COMPREPLY=($(compgen -W "$("${ADB:-adb}" devices | awk '$2 == "device" {print $1}')" -- "$cur"))
+            # Readline replaces only the part after the last ':' in an IP:port.
+            __ltrim_colon_completions "$cur"
             return
             ;;
         --min-size-alignment)
