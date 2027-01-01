@@ -6,7 +6,7 @@ If exactly one device is connected (i.e. listed by `adb devices`), then it is
 automatically selected.
 
 However, if there are multiple devices connected, you must specify the one to
-use in one of 4 ways:
+use:
  - by its serial:
    ```bash
    scrcpy --serial=0123456789abcdef
@@ -15,6 +15,13 @@ use in one of 4 ways:
    # the serial is the ip:port if connected over TCP/IP (same behavior as adb)
    scrcpy --serial=192.168.1.1:5555
    ```
+ - by its transport ID (useful if several devices share the same serial):
+   ```bash
+   adb devices -l              # look for transport_id:42
+   scrcpy --transport-id=42
+   ```
+   The ID may change when the device reconnects. This option is incompatible
+   with `--tcpip`, `--otg` and AOA input.
  - the one connected over USB (if there is exactly one):
    ```bash
    scrcpy --select-usb

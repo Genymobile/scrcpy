@@ -121,6 +121,33 @@ static void test_options2(void) {
     assert(opts->record_format == SC_RECORD_FORMAT_MP4);
 }
 
+static void test_transport_id(void) {
+    struct scrcpy_cli_args args = {.opts = scrcpy_options_default};
+    char *argv[] = {"scrcpy", "--transport-id=42"};
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
+    assert(ok);
+    assert(!strcmp(args.opts.transport_id, "42"));
+    assert(!args.opts.serial);
+
+    args.opts = scrcpy_options_default;
+    char *malformed[] = {"scrcpy", "--transport-id=42xyz"};
+    ok = scrcpy_init_from_argv(&args, ARRAY_LEN(malformed), malformed);
+    assert(!ok);
+
+    char *incompatible[] = {
+        "--serial=abc", "-d", "-e", "--tcpip", "--tcpip=192.168.1.1",
+#ifdef HAVE_USB
+        "--otg", "--keyboard=aoa", "--mouse=aoa", "--gamepad=aoa",
+#endif
+    };
+    for (size_t i = 0; i < ARRAY_LEN(incompatible); ++i) {
+        args.opts = scrcpy_options_default;
+        char *invalid[] = {"scrcpy", "--transport-id=42", incompatible[i]};
+        ok = scrcpy_init_from_argv(&args, ARRAY_LEN(invalid), invalid);
+        assert(!ok);
+    }
+}
+
 static void test_list_options(void) {
     struct scrcpy_cli_args args = {
         .opts = scrcpy_options_default,
@@ -192,6 +219,7 @@ int main(int argc, char *argv[]) {
     test_flag_help();
     test_options();
     test_options2();
+    test_transport_id();
     test_list_options();
     test_parse_shortcut_mods();
     return 0;

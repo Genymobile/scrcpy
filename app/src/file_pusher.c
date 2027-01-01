@@ -18,9 +18,9 @@ sc_file_pusher_request_destroy(struct sc_file_pusher_request *req) {
 
 bool
 sc_file_pusher_init(struct sc_file_pusher *fp, struct sc_controller *controller,
-                    const char *serial, const char *push_target) {
+                    struct sc_adb_target target, const char *push_target) {
     assert(controller);
-    assert(serial);
+    assert(target.value);
 
     sc_vecdeque_init(&fp->queue);
 
@@ -42,14 +42,8 @@ sc_file_pusher_init(struct sc_file_pusher *fp, struct sc_controller *controller,
         return false;
     }
 
-    fp->serial = strdup(serial);
-    if (!fp->serial) {
-        LOG_OOM();
-        sc_intr_destroy(&fp->intr);
-        sc_cond_destroy(&fp->event_cond);
-        sc_mutex_destroy(&fp->mutex);
-        return false;
-    }
+    // The server outlives the file pusher.
+    fp->target = target;
 
     // lazy initialization
     fp->initialized = false;
@@ -67,7 +61,6 @@ sc_file_pusher_destroy(struct sc_file_pusher *fp) {
     sc_cond_destroy(&fp->event_cond);
     sc_mutex_destroy(&fp->mutex);
     sc_intr_destroy(&fp->intr);
-    free(fp->serial);
 
     while (!sc_vecdeque_is_empty(&fp->queue)) {
         struct sc_file_pusher_request *req = sc_vecdeque_popref(&fp->queue);
@@ -137,9 +130,6 @@ run_file_pusher(void *data) {
     struct sc_file_pusher *fp = data;
     struct sc_intr *intr = &fp->intr;
 
-    const char *serial = fp->serial;
-    assert(serial);
-
     const char *push_target = fp->push_target;
     assert(push_target);
 
@@ -160,7 +150,7 @@ run_file_pusher(void *data) {
 
         if (req.action == SC_FILE_PUSHER_ACTION_INSTALL_APK) {
             LOGI("Installing %s...", req.file);
-            bool ok = sc_adb_install(intr, serial, req.file, 0);
+            bool ok = sc_adb_install(intr, fp->target, req.file, 0);
             if (ok) {
                 LOGI("%s successfully installed", req.file);
             } else {
@@ -168,7 +158,7 @@ run_file_pusher(void *data) {
             }
         } else {
             LOGI("Pushing %s...", req.file);
-            bool ok = sc_adb_push(intr, serial, req.file, push_target, 0);
+            bool ok = sc_adb_push(intr, fp->target, req.file, push_target, 0);
             if (ok) {
                 LOGI("%s successfully pushed to %s", req.file, push_target);
                 request_scan_file(fp); // any error already logged

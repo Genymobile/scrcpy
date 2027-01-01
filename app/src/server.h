@@ -21,6 +21,7 @@ struct sc_server_info {
 struct sc_server_params {
     uint32_t scid;
     const char *req_serial;
+    const char *transport_id;
     enum sc_log_level log_level;
     enum sc_codec video_codec;
     enum sc_codec audio_codec;
@@ -84,6 +85,7 @@ struct sc_server {
     // The internal allocated strings are copies owned by the server
     struct sc_server_params params;
     char *serial;
+    struct sc_adb_target target;
     char *device_socket_name;
 
     sc_thread thread;

@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "adb/adb.h"
 #include "options.h"
 #include "util/intr.h"
 #include "util/net.h"
@@ -34,7 +35,7 @@ sc_adb_tunnel_init(struct sc_adb_tunnel *tunnel);
  */
 bool
 sc_adb_tunnel_open(struct sc_adb_tunnel *tunnel, struct sc_intr *intr,
-                   const char *serial, const char *device_socket_name,
+                   struct sc_adb_target target, const char *device_socket_name,
                    struct sc_port_range port_range, bool force_adb_forward);
 
 /**
@@ -42,6 +43,7 @@ sc_adb_tunnel_open(struct sc_adb_tunnel *tunnel, struct sc_intr *intr,
  */
 bool
 sc_adb_tunnel_close(struct sc_adb_tunnel *tunnel, struct sc_intr *intr,
-                    const char *serial, const char *device_socket_name);
+                    struct sc_adb_target target,
+                    const char *device_socket_name);
 
 #endif

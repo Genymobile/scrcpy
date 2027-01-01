@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 
+#include "adb/adb.h"
 #include "util/intr.h"
 #include "util/thread.h"
 #include "util/vecdeque.h"
@@ -25,7 +26,7 @@ struct sc_file_pusher_request_queue SC_VECDEQUE(struct sc_file_pusher_request);
 
 struct sc_file_pusher {
     struct sc_controller *controller; // used to send SCAN_FILE requests
-    char *serial;
+    struct sc_adb_target target;
     const char *push_target;
     sc_thread thread;
     sc_mutex mutex;
@@ -39,7 +40,7 @@ struct sc_file_pusher {
 
 bool
 sc_file_pusher_init(struct sc_file_pusher *fp, struct sc_controller *controller,
-                    const char *serial, const char *push_target);
+                    struct sc_adb_target target, const char *push_target);
 
 void
 sc_file_pusher_destroy(struct sc_file_pusher *fp);

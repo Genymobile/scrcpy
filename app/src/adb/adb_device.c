@@ -8,6 +8,7 @@ sc_adb_device_destroy(struct sc_adb_device *device) {
     free(device->serial);
     free(device->state);
     free(device->model);
+    free(device->transport_id);
 }
 
 void
@@ -16,6 +17,7 @@ sc_adb_device_move(struct sc_adb_device *dst, struct sc_adb_device *src) {
     src->serial = NULL;
     src->state = NULL;
     src->model = NULL;
+    src->transport_id = NULL;
 }
 
 void

@@ -54,7 +54,7 @@ get_server_path(void) {
 }
 
 static bool
-push_server(struct sc_intr *intr, const char *serial) {
+push_server(struct sc_intr *intr, struct sc_adb_target target) {
     char *server_path = get_server_path();
     if (!server_path) {
         return false;
@@ -64,7 +64,7 @@ push_server(struct sc_intr *intr, const char *serial) {
         free(server_path);
         return false;
     }
-    bool ok = sc_adb_push(intr, serial, server_path, SC_DEVICE_SERVER_PATH, 0);
+    bool ok = sc_adb_push(intr, target, server_path, SC_DEVICE_SERVER_PATH, 0);
     free(server_path);
     return ok;
 }
@@ -210,20 +210,18 @@ execute_server(struct sc_server *server,
                const struct sc_server_params *params) {
     sc_pid pid = SC_PROCESS_NONE;
 
-    const char *serial = server->serial;
-    assert(serial);
-
     const char *cmd[128];
     unsigned count = 0;
     cmd[count++] = sc_adb_get_executable();
-    cmd[count++] = "-s";
-    cmd[count++] = serial;
+    cmd[count++] = server->target.option;
+    cmd[count++] = server->target.value;
     cmd[count++] = "shell";
     cmd[count++] = "CLASSPATH=" SC_DEVICE_SERVER_PATH;
     cmd[count++] = "app_process";
 
 #ifdef SERVER_DEBUGGER
-    uint16_t sdk_version = sc_adb_get_device_sdk_version(&server->intr, serial);
+    uint16_t sdk_version =
+        sc_adb_get_device_sdk_version(&server->intr, server->target);
     if (!sdk_version) {
         LOGE("Could not determine SDK version");
         return 0;
@@ -622,9 +620,6 @@ sc_server_connect_to(struct sc_server *server, struct sc_server_info *info) {
 
     assert(tunnel->enabled);
 
-    const char *serial = server->serial;
-    assert(serial);
-
     bool video = server->params.video;
     bool audio = server->params.audio;
     bool control = server->params.control;
@@ -721,7 +716,7 @@ sc_server_connect_to(struct sc_server *server, struct sc_server_info *info) {
     }
 
     // we don't need the adb tunnel anymore
-    sc_adb_tunnel_close(tunnel, &server->intr, serial,
+    sc_adb_tunnel_close(tunnel, &server->intr, server->target,
                         server->device_socket_name);
 
     sc_socket first_socket = video ? video_socket
@@ -765,7 +760,7 @@ fail:
 
     if (tunnel->enabled) {
         // Always leave this function with tunnel disabled
-        sc_adb_tunnel_close(tunnel, &server->intr, serial,
+        sc_adb_tunnel_close(tunnel, &server->intr, server->target,
                             server->device_socket_name);
     }
 
@@ -788,11 +783,11 @@ sc_server_on_terminated(void *userdata) {
 }
 
 static uint16_t
-get_adb_tcp_port(struct sc_server *server, const char *serial) {
+get_adb_tcp_port(struct sc_server *server, struct sc_adb_target target) {
     struct sc_intr *intr = &server->intr;
 
     char *current_port =
-        sc_adb_getprop(intr, serial, "service.adb.tcp.port", SC_ADB_SILENT);
+        sc_adb_getprop(intr, target, "service.adb.tcp.port", SC_ADB_SILENT);
     if (!current_port) {
         return 0;
     }
@@ -812,10 +807,10 @@ get_adb_tcp_port(struct sc_server *server, const char *serial) {
 }
 
 static bool
-wait_tcpip_mode_enabled(struct sc_server *server, const char *serial,
+wait_tcpip_mode_enabled(struct sc_server *server, struct sc_adb_target target,
                         uint16_t expected_port, unsigned attempts,
                         sc_tick delay) {
-    uint16_t adb_port = get_adb_tcp_port(server, serial);
+    uint16_t adb_port = get_adb_tcp_port(server, target);
     if (adb_port == expected_port) {
         return true;
     }
@@ -830,7 +825,7 @@ wait_tcpip_mode_enabled(struct sc_server *server, const char *serial,
             return false;
         }
 
-        adb_port = get_adb_tcp_port(server, serial);
+        adb_port = get_adb_tcp_port(server, target);
         if (adb_port == expected_port) {
             return true;
         }
@@ -858,19 +853,20 @@ sc_server_switch_to_tcpip(struct sc_server *server, const char *serial) {
 
     LOGI("Switching device %s to TCP/IP...", serial);
 
-    char *ip = sc_adb_get_device_ip(intr, serial, 0);
+    struct sc_adb_target target = {"-s", serial};
+    char *ip = sc_adb_get_device_ip(intr, target, 0);
     if (!ip) {
         LOGE("Device IP not found");
         return NULL;
     }
 
-    uint16_t adb_port = get_adb_tcp_port(server, serial);
+    uint16_t adb_port = get_adb_tcp_port(server, target);
     if (adb_port) {
         LOGI("TCP/IP mode already enabled on port %" PRIu16, adb_port);
     } else {
         LOGI("Enabling TCP/IP mode on port " SC_STR(SC_ADB_PORT_DEFAULT) "...");
 
-        bool ok = sc_adb_tcpip(intr, serial, SC_ADB_PORT_DEFAULT,
+        bool ok = sc_adb_tcpip(intr, target, SC_ADB_PORT_DEFAULT,
                                SC_ADB_NO_STDOUT);
         if (!ok) {
             LOGE("Could not restart adbd in TCP/IP mode");
@@ -880,7 +876,7 @@ sc_server_switch_to_tcpip(struct sc_server *server, const char *serial) {
 
         unsigned attempts = 40;
         sc_tick delay = SC_TICK_FROM_MS(250);
-        ok = wait_tcpip_mode_enabled(server, serial, SC_ADB_PORT_DEFAULT,
+        ok = wait_tcpip_mode_enabled(server, target, SC_ADB_PORT_DEFAULT,
                                      attempts, delay);
         if (!ok) {
             free(ip);
@@ -981,14 +977,15 @@ run_server(void *data) {
     // Therefore, the device is unknown, so serial is meaningless at this point.
     assert(!params->req_serial || !params->tcpip_dst);
 
-    // A device must be selected via a serial in all cases except when --tcpip=
+    // A device must be selected in all cases except when --tcpip=
     // is called with a parameter (in that case, the device may initially not
     // exist, and scrcpy will execute "adb connect").
     bool need_initial_serial = !params->tcpip_dst;
 
     if (need_initial_serial) {
-        // At most one of the 3 following parameters may be set
+        // At most one selector may be set
         assert(!!params->req_serial
+               + !!params->transport_id
                + params->select_usb
                + params->select_tcpip <= 1);
 
@@ -996,6 +993,9 @@ run_server(void *data) {
         if (params->req_serial) {
             selector.type = SC_ADB_DEVICE_SELECT_SERIAL;
             selector.serial = params->req_serial;
+        } else if (params->transport_id) {
+            selector.type = SC_ADB_DEVICE_SELECT_TRANSPORT_ID;
+            selector.transport_id = params->transport_id;
         } else if (params->select_usb) {
             selector.type = SC_ADB_DEVICE_SELECT_USB;
         } else if (params->select_tcpip) {
@@ -1046,11 +1046,16 @@ run_server(void *data) {
         }
     }
 
-    const char *serial = server->serial;
-    assert(serial);
-    LOGD("Device serial: %s", serial);
+    assert(server->serial);
+    LOGD("Device serial: %s", server->serial);
 
-    ok = push_server(&server->intr, serial);
+    // Keep using the transport ID: the serial may be ambiguous.
+    struct sc_adb_target target = params->transport_id
+        ? (struct sc_adb_target) {"-t", params->transport_id}
+        : (struct sc_adb_target) {"-s", server->serial};
+    server->target = target;
+
+    ok = push_server(&server->intr, target);
     if (!ok) {
         goto error_connection_failed;
     }
@@ -1086,7 +1091,7 @@ run_server(void *data) {
     assert(r == sizeof(SC_SOCKET_NAME_PREFIX) - 1 + 8);
     assert(server->device_socket_name);
 
-    ok = sc_adb_tunnel_open(&server->tunnel, &server->intr, serial,
+    ok = sc_adb_tunnel_open(&server->tunnel, &server->intr, target,
                             server->device_socket_name, params->port_range,
                             params->force_adb_forward);
     if (!ok) {
@@ -1096,7 +1101,7 @@ run_server(void *data) {
     // server will connect to our server socket
     sc_pid pid = execute_server(server, params);
     if (pid == SC_PROCESS_NONE) {
-        sc_adb_tunnel_close(&server->tunnel, &server->intr, serial,
+        sc_adb_tunnel_close(&server->tunnel, &server->intr, target,
                             server->device_socket_name);
         goto error_connection_failed;
     }
@@ -1109,7 +1114,7 @@ run_server(void *data) {
     if (!ok) {
         sc_process_terminate(pid);
         sc_process_wait(pid, true); // ignore exit code
-        sc_adb_tunnel_close(&server->tunnel, &server->intr, serial,
+        sc_adb_tunnel_close(&server->tunnel, &server->intr, target,
                             server->device_socket_name);
         goto error_connection_failed;
     }

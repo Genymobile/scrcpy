@@ -572,7 +572,7 @@ By default, scrcpy mirrors only the video if audio capture fails on the device. 
 
 .TP
 .BI "\-s, \-\-serial " number
-The device serial number. Mandatory only if several devices are connected to adb.
+Select the device by its serial number.
 
 .TP
 .B \-S, \-\-turn\-screen\-off
@@ -627,6 +627,12 @@ Prefix the address with a '+' to force a reconnection.
 .TP
 .BI "\-\-time\-limit " seconds
 Set the maximum mirroring time, in seconds.
+
+.TP
+.BI "\-\-transport\-id " id
+Select the device by its transport ID (see \fBadb devices \-l\fR). Useful when several devices have the same serial number.
+
+Incompatible with \fB\-\-tcpip\fR, \fB\-\-otg\fR and AOA input.
 
 .TP
 .BI "\-\-tunnel\-host " ip
@@ -926,7 +932,7 @@ Path to adb.
 
 .TP
 .B ANDROID_SERIAL
-Device serial to use if no selector (\fB-s\fR, \fB-d\fR, \fB-e\fR or \fB\-\-tcpip=\fIaddr\fR) is specified.
+Device serial to use if no selector (\fB-s\fR, \fB-d\fR, \fB-e\fR, \fB\-\-transport\-id\fR or \fB\-\-tcpip=\fIaddr\fR) is specified.
 
 .TP
 .B SCRCPY_ICON_DIR

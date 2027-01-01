@@ -114,6 +114,7 @@ enum {
     OPT_HWDEC,
     OPT_VD_NAME,
     OPT_VD_DESKTOP_MODE,
+    OPT_TRANSPORT_ID,
 };
 
 struct sc_option {
@@ -862,8 +863,7 @@ static const struct sc_option options[] = {
         .shortopt = 's',
         .longopt = "serial",
         .argdesc = "serial",
-        .text = "The device serial number. Mandatory only if several devices "
-                "are connected to adb.",
+        .text = "Select the device by its serial number.",
     },
     {
         .shortopt = 'S',
@@ -931,6 +931,14 @@ static const struct sc_option options[] = {
         .longopt = "time-limit",
         .argdesc = "seconds",
         .text = "Set the maximum mirroring time, in seconds.",
+    },
+    {
+        .longopt_id = OPT_TRANSPORT_ID,
+        .longopt = "transport-id",
+        .argdesc = "id",
+        .text = "Select the device by its transport ID (see 'adb devices -l'). "
+                "Useful when several devices have the same serial number.\n"
+                "Incompatible with --tcpip, --otg and AOA input.",
     },
     {
         .longopt_id = OPT_TUNNEL_HOST,
@@ -1265,8 +1273,8 @@ static const struct sc_envvar envvars[] = {
     },
     {
         .name = "ANDROID_SERIAL",
-        .text = "Device serial to use if no selector (-s, -d, -e or "
-                "--tcpip=<addr>) is specified",
+        .text = "Device serial to use if no selector (-s, -d, -e, "
+                "--transport-id or --tcpip=<addr>) is specified",
     },
     {
         .name = "SCRCPY_ICON_DIR",
@@ -2680,6 +2688,14 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
             case 's':
                 opts->serial = optarg;
                 break;
+            case OPT_TRANSPORT_ID:
+                if (optarg[0] < '1' || optarg[0] > '9'
+                        || optarg[strspn(optarg, "0123456789")]) {
+                    LOGE("Invalid transport ID: %s", optarg);
+                    return false;
+                }
+                opts->transport_id = optarg;
+                break;
             case 'S':
                 opts->turn_screen_off = true;
                 break;
@@ -3058,12 +3074,14 @@ validate_args(struct scrcpy_cli_args *args) {
     assert(opts->tcpip || !opts->tcpip_dst);
 
     unsigned selectors = !!opts->serial
+                       + !!opts->transport_id
                        + !!opts->tcpip_dst
                        + opts->select_tcpip
                        + opts->select_usb;
     if (selectors > 1) {
         LOGE("At most one device selector option may be passed, among:\n"
              "  --serial (-s)\n"
+             "  --transport-id\n"
              "  --select-usb (-d)\n"
              "  --select-tcpip (-e)\n"
              "  --tcpip=<addr> (with an argument)");
@@ -3078,6 +3096,12 @@ validate_args(struct scrcpy_cli_args *args) {
 #ifdef HAVE_V4L2
     v4l2 = !!opts->v4l2_device;
 #endif
+
+    // Switching to TCP/IP may change the transport ID. OTG does not use adb.
+    if (opts->transport_id && (opts->tcpip || otg)) {
+        LOGE("--transport-id is incompatible with --tcpip and --otg");
+        return false;
+    }
 
     if (!opts->window) {
         // Without window, there cannot be any video playback
@@ -3203,6 +3227,15 @@ validate_args(struct scrcpy_cli_args *args) {
             opts->gamepad_input_mode = otg ? SC_GAMEPAD_INPUT_MODE_AOA
                                            : SC_GAMEPAD_INPUT_MODE_UHID;
         }
+    }
+
+    // AOA opens a USB device by serial, which may be ambiguous.
+    if (opts->transport_id
+            && (opts->keyboard_input_mode == SC_KEYBOARD_INPUT_MODE_AOA
+             || opts->mouse_input_mode == SC_MOUSE_INPUT_MODE_AOA
+             || opts->gamepad_input_mode == SC_GAMEPAD_INPUT_MODE_AOA)) {
+        LOGE("--transport-id is incompatible with AOA input");
+        return false;
     }
 
     // If mouse bindings are not explicitly set, configure default bindings

@@ -11,6 +11,7 @@ struct sc_adb_device {
     char *serial;
     char *state;
     char *model;
+    char *transport_id;
     bool selected;
 };
 

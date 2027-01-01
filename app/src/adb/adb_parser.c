@@ -84,6 +84,7 @@ sc_adb_parse_device(char *line, struct sc_adb_device *device) {
     //  - <https://github.com/Genymobile/scrcpy/issues/3537>
     const char *state;
     const char *model = NULL;
+    const char *transport_id = NULL;
     for (;;) {
         locate_last_token(line, len, &start, &end);
         if (start == end) {
@@ -96,7 +97,9 @@ sc_adb_parse_device(char *line, struct sc_adb_device *device) {
 
         if (!strncmp("model:", token, sizeof("model:") - 1)) {
             model = &token[sizeof("model:") - 1];
-            // We only need the model
+        } else if (!strncmp("transport_id:", token,
+                            sizeof("transport_id:") - 1)) {
+            transport_id = &token[sizeof("transport_id:") - 1];
         } else if (is_device_state(token)) {
             state = token;
             // The device state is the item immediately after the device serial
@@ -149,6 +152,13 @@ sc_adb_parse_device(char *line, struct sc_adb_device *device) {
         }
     } else {
         device->model = NULL;
+    }
+
+    device->transport_id = transport_id ? strdup(transport_id) : NULL;
+    if (transport_id && !device->transport_id) {
+        LOG_OOM();
+        sc_adb_device_destroy(device);
+        return false;
     }
 
     device->selected = false;
