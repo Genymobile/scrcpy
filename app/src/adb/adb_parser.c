@@ -3,7 +3,6 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/types.h>
 
 #include "util/log.h"
 #include "util/str.h"
@@ -209,32 +208,39 @@ sc_adb_parse_devices(char *str, struct sc_vec_adb_devices *out_vec) {
 }
 
 static char *
+next_route_token(char **line) {
+    char *token = *line + strspn(*line, " \t");
+    if (!*token) {
+        return NULL;
+    }
+
+    char *end = token + strcspn(token, " \t");
+    if (*end) {
+        *end++ = '\0';
+    }
+    *line = end;
+    return token;
+}
+
+static char *
 sc_adb_parse_device_ip_from_line(char *line) {
-    // One line from "ip route" looks like:
-    // "192.168.1.0/24 dev wlan0  proto kernel  scope link  src 192.168.1.x"
-
-    // Get the location of the device name (index of "wlan0" in the example)
-    ssize_t idx_dev_name = sc_str_index_of_column(line, 2, " ");
-    if (idx_dev_name == -1) {
-        return NULL;
+    // Optional fields such as "via" and "proto" shift the columns:
+    // "192.168.1.0/24 dev wlan0 proto kernel scope link src 192.168.1.2"
+    // "default via 192.168.1.1 dev wlan0 proto dhcp src 192.168.1.2"
+    char *dev_name = NULL;
+    char *ip = NULL;
+    char *token;
+    while ((token = next_route_token(&line))) {
+        if (!strcmp(token, "dev")) {
+            dev_name = next_route_token(&line);
+        } else if (!strcmp(token, "src")) {
+            ip = next_route_token(&line);
+        }
     }
 
-    // Get the location of the ip address (column 8, but column 6 if we start
-    // from column 2). Must be computed before truncating individual columns.
-    ssize_t idx_ip = sc_str_index_of_column(&line[idx_dev_name], 6, " ");
-    if (idx_ip == -1) {
+    if (!dev_name || !ip) {
         return NULL;
     }
-    // idx_ip is searched from &line[idx_dev_name]
-    idx_ip += idx_dev_name;
-
-    char *dev_name = &line[idx_dev_name];
-    size_t dev_name_len = strcspn(dev_name, " \t");
-    dev_name[dev_name_len] = '\0';
-
-    char *ip = &line[idx_ip];
-    size_t ip_len = strcspn(ip, " \t");
-    ip[ip_len] = '\0';
 
     // Only consider lines where the device name starts with "wlan"
     if (strncmp(dev_name, "wlan", sizeof("wlan") - 1)) {
