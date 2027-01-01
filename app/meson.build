@@ -310,6 +310,11 @@ if get_option('buildtype') == 'debug'
             'tests/test_device_msg_deserialize.c',
             'src/device_msg.c',
         ]],
+        ['test_net', [
+            'tests/test_net.c',
+            'src/util/log.c',
+            'src/util/net.c',
+        ]],
         ['test_orientation', [
             'tests/test_orientation.c',
             'src/options.c',
