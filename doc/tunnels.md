@@ -121,3 +121,35 @@ scrcpy --force-adb-forward
 $env:ADB_SERVER_SOCKET = 'tcp:localhost:5038'
 scrcpy --force-adb-forward
 ```
+
+
+## Slow connection
+
+By default, scrcpy targets high quality over a local connection. Over a slow
+connection, the amount of data to transfer can be reduced significantly:
+
+```bash
+scrcpy --video-codec=h265 --max-size=1024 --max-fps=15 \
+       --video-bit-rate=500K --video-codec-options=bitrate-mode=2 \
+       --audio-bit-rate=32K
+```
+
+Some encoders greatly exceed the requested bit rate by default. The option
+`bitrate-mode=2` requests a [constant bit rate], to avoid accumulating delay if
+the connection is not fast enough.
+
+See the [video] and [audio] pages for more details.
+
+In addition, the server is pushed to the device on every start. To push it only
+once:
+
+```bash
+scrcpy --keep-server
+```
+
+The server is not removed from the device on exit, and it is reused on the next
+start with the same option (unless scrcpy has been updated).
+
+[constant bit rate]: https://developer.android.com/reference/android/media/MediaCodecInfo.EncoderCapabilities#BITRATE_MODE_CBR
+[video]: video.md
+[audio]: audio.md

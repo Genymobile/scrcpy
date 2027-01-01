@@ -260,6 +260,12 @@ Same as \fB\-\-keyboard=uhid\fR, or \fB\-\-keyboard=aoa\fR if \fB\-\-otg\fR is s
 Keep the screen on by simulating user activity.
 
 .TP
+.B \-\-keep\-server
+Do not remove the server binary from the device on exit, so that it is not pushed again on the next start (with the same option).
+
+This makes scrcpy start faster over a slow connection.
+
+.TP
 .BI "\-\-keyboard " mode
 Select how to send keyboard inputs to the device.
 

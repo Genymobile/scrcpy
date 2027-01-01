@@ -38,6 +38,7 @@ _scrcpy() {
         --ignore-video-encoder-constraints
         -K
         --keep-active
+        --keep-server
         --keyboard=
         --kill-adb-on-close
         --legacy-paste
