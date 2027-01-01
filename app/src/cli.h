@@ -30,6 +30,8 @@ scrcpy_init_from_argv(struct scrcpy_cli_args *args, int argc, char *argv[]);
 #ifdef SC_TEST
 bool
 sc_parse_shortcut_mods(const char *s, uint8_t *shortcut_mods);
+bool
+sc_parse_cleanup_skip_mask(const char *s, uint8_t *cleanup_skip_mask);
 #endif
 
 #endif

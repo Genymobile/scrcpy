@@ -59,6 +59,7 @@ _scrcpy() {
         --no-audio
         --no-audio-playback
         --no-cleanup
+        --no-cleanup=
         --no-clipboard-autosync
         --no-downsize-on-error
         --no-key-repeat
@@ -120,6 +121,36 @@ _scrcpy() {
         -x --flex-display"
 
     _init_completion -s || return
+
+    # Complete the value of "--no-cleanup=<name>[,<name>...]": the cleanup
+    # names are an optional argument which must be attached to the option with
+    # '=', so only the attached form is completed (a bare --no-cleanup followed
+    # by a separate word is not parsed by the client and must not be
+    # suggested).  The value is extracted from the line up to the cursor,
+    # independently of how _init_completion handles "--opt=value" words.
+    local cleanup_word="${COMP_LINE:0:${COMP_POINT:-${#COMP_LINE}}}"
+    cleanup_word="${cleanup_word##*[[:space:]]}"
+    if [[ $cleanup_word == --no-cleanup=* ]]; then
+        local cleanup_value="${cleanup_word#--no-cleanup=}"
+        local cleanup_prefix=""
+        local cleanup_item="$cleanup_value"
+        if [[ $cleanup_value == *,* ]]; then
+            # Complete the name after the last comma, keeping the names
+            # already listed as a literal prefix of the completions
+            cleanup_prefix="${cleanup_value%,*},"
+            cleanup_item="${cleanup_value##*,}"
+        fi
+        local cleanup_selected=",$cleanup_prefix"
+        local cleanup_name
+        for cleanup_name in screen-power stay-awake show-touches \
+                screen-off-timeout display-ime-policy server-binary S w t; do
+            # Do not suggest a name already present in the list
+            [[ $cleanup_selected == *",$cleanup_name,"* ]] && continue
+            [[ $cleanup_name == "$cleanup_item"* ]] || continue
+            COMPREPLY+=("$cleanup_prefix$cleanup_name")
+        done
+        return
+    fi
 
     case "$prev" in
         --video-codec)

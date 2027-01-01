@@ -22,6 +22,15 @@ import java.util.Locale;
 
 public class Options {
 
+    // Cleanup operations which may be individually skipped (bit mask), matching
+    // SC_CLEANUP_SKIP_* in app/src/options.h
+    public static final int CLEANUP_SKIP_SCREEN_POWER = 1 << 0;
+    public static final int CLEANUP_SKIP_STAY_AWAKE = 1 << 1;
+    public static final int CLEANUP_SKIP_SHOW_TOUCHES = 1 << 2;
+    public static final int CLEANUP_SKIP_SCREEN_OFF_TIMEOUT = 1 << 3;
+    public static final int CLEANUP_SKIP_DISPLAY_IME_POLICY = 1 << 4;
+    public static final int CLEANUP_SKIP_SERVER_BINARY = 1 << 5;
+
     private Ln.Level logLevel = Ln.Level.DEBUG;
     private int scid = -1; // 31-bit non-negative value, or -1
     private boolean video = true;
@@ -62,6 +71,7 @@ public class Options {
     private boolean clipboardAutosync = true;
     private boolean downsizeOnError = true;
     private boolean cleanup = true;
+    private int cleanupSkipMask;
     private boolean powerOn = true;
 
     private NewDisplay newDisplay;
@@ -243,6 +253,10 @@ public class Options {
 
     public boolean getCleanup() {
         return cleanup;
+    }
+
+    public int getCleanupSkipMask() {
+        return cleanupSkipMask;
     }
 
     public boolean getPowerOn() {
@@ -474,6 +488,14 @@ public class Options {
                     break;
                 case "cleanup":
                     options.cleanup = Boolean.parseBoolean(value);
+                    break;
+                case "cleanup_skip_mask":
+                    int cleanupSkipMask = Integer.parseInt(value);
+                    // Only SC_CLEANUP_SKIP_* bits are defined (up to 1 << 5)
+                    if (cleanupSkipMask < 0 || cleanupSkipMask > 0x3F) {
+                        throw new IllegalArgumentException("Invalid cleanup skip mask: " + cleanupSkipMask);
+                    }
+                    options.cleanupSkipMask = cleanupSkipMask;
                     break;
                 case "power_on":
                     options.powerOn = Boolean.parseBoolean(value);

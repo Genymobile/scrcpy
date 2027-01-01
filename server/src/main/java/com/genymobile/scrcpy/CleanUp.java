@@ -115,15 +115,17 @@ public final class CleanUp {
 
         boolean powerOffScreen = options.getPowerOffScreenOnClose();
 
+        int cleanupSkipMask = options.getCleanupSkipMask();
+
         try {
-            run(displayId, restoreStayOn, disableShowTouches, powerOffScreen, restoreScreenOffTimeout, restoreDisplayImePolicy);
+            run(displayId, restoreStayOn, disableShowTouches, powerOffScreen, restoreScreenOffTimeout, restoreDisplayImePolicy, cleanupSkipMask);
         } catch (IOException e) {
             Ln.e("Clean up I/O exception", e);
         }
     }
 
     private void run(int displayId, int restoreStayOn, boolean disableShowTouches, boolean powerOffScreen, int restoreScreenOffTimeout,
-            int restoreDisplayImePolicy) throws IOException {
+            int restoreDisplayImePolicy, int cleanupSkipMask) throws IOException {
         String[] cmd = {
                 "app_process",
                 "/",
@@ -134,6 +136,7 @@ public final class CleanUp {
                 String.valueOf(powerOffScreen),
                 String.valueOf(restoreScreenOffTimeout),
                 String.valueOf(restoreDisplayImePolicy),
+                String.valueOf(cleanupSkipMask),
         };
 
         ProcessBuilder builder = new ProcessBuilder(cmd);
@@ -191,11 +194,6 @@ public final class CleanUp {
         } catch (ErrnoException e) {
             Ln.e("setsid() failed", e);
         }
-        unlinkSelf();
-
-        // Needed for workarounds
-        prepareMainLooper();
-        Workarounds.apply();
 
         int displayId = Integer.parseInt(args[0]);
         int restoreStayOn = Integer.parseInt(args[1]);
@@ -203,6 +201,15 @@ public final class CleanUp {
         boolean powerOffScreen = Boolean.parseBoolean(args[3]);
         int restoreScreenOffTimeout = Integer.parseInt(args[4]);
         int restoreDisplayImePolicy = Integer.parseInt(args[5]);
+        int cleanupSkipMask = Integer.parseInt(args[6]);
+
+        if ((cleanupSkipMask & Options.CLEANUP_SKIP_SERVER_BINARY) == 0) {
+            unlinkSelf();
+        }
+
+        // Needed for workarounds
+        prepareMainLooper();
+        Workarounds.apply();
 
         // Dynamic option
         boolean restoreDisplayPower = false;
@@ -221,7 +228,7 @@ public final class CleanUp {
 
         Ln.i("Cleaning up");
 
-        if (disableShowTouches) {
+        if (disableShowTouches && (cleanupSkipMask & Options.CLEANUP_SKIP_SHOW_TOUCHES) == 0) {
             Ln.i("Disabling \"show touches\"");
             try {
                 Settings.putValue(Settings.TABLE_SYSTEM, "show_touches", "0");
@@ -230,7 +237,7 @@ public final class CleanUp {
             }
         }
 
-        if (restoreStayOn != -1) {
+        if (restoreStayOn != -1 && (cleanupSkipMask & Options.CLEANUP_SKIP_STAY_AWAKE) == 0) {
             Ln.i("Restoring \"stay awake\"");
             try {
                 Settings.putValue(Settings.TABLE_GLOBAL, "stay_on_while_plugged_in", String.valueOf(restoreStayOn));
@@ -239,7 +246,7 @@ public final class CleanUp {
             }
         }
 
-        if (restoreScreenOffTimeout != -1) {
+        if (restoreScreenOffTimeout != -1 && (cleanupSkipMask & Options.CLEANUP_SKIP_SCREEN_OFF_TIMEOUT) == 0) {
             Ln.i("Restoring \"screen off timeout\"");
             try {
                 Settings.putValue(Settings.TABLE_SYSTEM, "screen_off_timeout", String.valueOf(restoreScreenOffTimeout));
@@ -248,14 +255,16 @@ public final class CleanUp {
             }
         }
 
-        if (restoreDisplayImePolicy != -1) {
+        if (restoreDisplayImePolicy != -1 && (cleanupSkipMask & Options.CLEANUP_SKIP_DISPLAY_IME_POLICY) == 0) {
             Ln.i("Restoring \"display IME policy\"");
             ServiceManager.getWindowManager().setDisplayImePolicy(displayId, restoreDisplayImePolicy);
         }
 
+        boolean skipScreenPower = (cleanupSkipMask & Options.CLEANUP_SKIP_SCREEN_POWER) != 0;
+
         // Change the power of the main display when mirroring a virtual display
         int targetDisplayId = displayId != Device.DISPLAY_ID_NONE ? displayId : 0;
-        if (Device.isScreenOn(targetDisplayId)) {
+        if (!skipScreenPower && Device.isScreenOn(targetDisplayId)) {
             if (powerOffScreen) {
                 Ln.i("Power off screen");
                 Device.powerOffScreen(targetDisplayId);

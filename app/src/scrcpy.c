@@ -437,6 +437,7 @@ scrcpy(struct scrcpy_options *options) {
         .tcpip = options->tcpip,
         .tcpip_dst = options->tcpip_dst,
         .cleanup = options->cleanup,
+        .cleanup_skip_mask = options->cleanup_skip_mask,
         .power_on = options->power_on,
         .camera_high_speed = options->camera_high_speed,
         .camera_torch = options->camera_torch,
