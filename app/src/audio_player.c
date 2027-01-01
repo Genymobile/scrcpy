@@ -1,5 +1,7 @@
 #include "audio_player.h"
 
+#include <string.h>
+
 #include "util/log.h"
 #include "util/memory.h"
 #include "SDL3/SDL_hints.h"
@@ -26,6 +28,11 @@ sc_audio_player_stream_callback(void *userdata, SDL_AudioStream *stream,
         uint32_t out_samples = chunk_size / ap->audioreg.sample_size;
         sc_audio_regulator_pull(&ap->audioreg, ap->aout_buffer,
                                 out_samples);
+
+        // Keep consuming samples while muted to preserve the playback delay.
+        if (atomic_load_explicit(&ap->muted, memory_order_relaxed)) {
+            memset(ap->aout_buffer, 0, chunk_size);
+        }
 
         assert(chunk_size <= len);
         len -= chunk_size;
@@ -146,9 +153,10 @@ sc_audio_player_frame_sink_close(struct sc_frame_sink *sink) {
 
 void
 sc_audio_player_init(struct sc_audio_player *ap, sc_tick target_buffering,
-                     sc_tick output_buffer_duration) {
+                     sc_tick output_buffer_duration, bool muted) {
     ap->target_buffering_delay = target_buffering;
     ap->output_buffer_duration = output_buffer_duration;
+    atomic_init(&ap->muted, muted);
 
     static const struct sc_frame_sink_ops ops = {
         .open = sc_audio_player_frame_sink_open,
@@ -157,4 +165,12 @@ sc_audio_player_init(struct sc_audio_player *ap, sc_tick target_buffering,
     };
 
     ap->frame_sink.ops = &ops;
+}
+
+void
+sc_audio_player_toggle_mute(struct sc_audio_player *ap) {
+    // Only the main thread changes the mute state.
+    bool muted = !atomic_load_explicit(&ap->muted, memory_order_relaxed);
+    atomic_store_explicit(&ap->muted, muted, memory_order_relaxed);
+    LOGI("Audio %s", muted ? "muted" : "unmuted");
 }
