@@ -157,8 +157,13 @@ scrcpy_otg(struct scrcpy_options *options) {
     }
 
     struct sc_usb_device usb_device;
-    ok = sc_usb_select_device(&s->usb, serial, &usb_device);
-    if (!ok) {
+    enum sc_usb_select_result select_res =
+        sc_usb_select_device(&s->usb, serial, options->window, &usb_device);
+    if (select_res == SC_USB_SELECT_CANCELED) {
+        ret = SCRCPY_EXIT_SUCCESS;
+        goto end;
+    }
+    if (select_res != SC_USB_SELECT_OK) {
         goto end;
     }
 

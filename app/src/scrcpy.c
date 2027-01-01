@@ -245,6 +245,14 @@ sc_server_on_connection_failed(struct sc_server *server, void *userdata) {
 }
 
 static void
+sc_server_on_connection_canceled(struct sc_server *server, void *userdata) {
+    (void) server;
+    (void) userdata;
+
+    sc_push_event(SDL_EVENT_QUIT);
+}
+
+static void
 sc_server_on_connected(struct sc_server *server, void *userdata) {
     (void) server;
     (void) userdata;
@@ -448,11 +456,13 @@ scrcpy(struct scrcpy_options *options) {
         .flex_display = options->flex_display,
         .ignore_video_encoder_constraints =
             options->ignore_video_encoder_constraints,
+        .interactive_device_selection = options->window && !options->list,
         .list = options->list,
     };
 
     static const struct sc_server_callbacks cbs = {
         .on_connection_failed = sc_server_on_connection_failed,
+        .on_connection_canceled = sc_server_on_connection_canceled,
         .on_connected = sc_server_on_connected,
         .on_disconnected = sc_server_on_disconnected,
     };
@@ -666,10 +676,15 @@ scrcpy(struct scrcpy_options *options) {
 
             assert(serial);
             struct sc_usb_device usb_device;
-            ok = sc_usb_select_device(&s->usb, serial, &usb_device);
-            if (!ok) {
+            enum sc_usb_select_result select_res =
+                sc_usb_select_device(&s->usb, serial, options->window,
+                                     &usb_device);
+            if (select_res != SC_USB_SELECT_OK) {
                 sc_usb_destroy(&s->usb);
                 sc_acksync_destroy(&s->acksync);
+                if (select_res == SC_USB_SELECT_CANCELED) {
+                    ret = SCRCPY_EXIT_SUCCESS;
+                }
                 goto end;
             }
 
@@ -1066,6 +1081,9 @@ end:
         // shutdown the sockets and kill the server
         sc_server_stop(&s->server);
     }
+    // Reject new runnables and drain pending ones before joining the server
+    // thread (prevents deadlock on early exit while a picker task is queued)
+    sc_main_thread_stop();
 
     if (screen_initialized) {
         if (disconnected) {
