@@ -927,13 +927,13 @@ resize_for_content(struct sc_screen *screen, struct sc_size old_content_size,
 }
 
 static void
-set_content_size(struct sc_screen *screen, struct sc_size new_content_size,
-                 bool resize) {
+set_content_size(struct sc_screen *screen, struct sc_size old_content_size,
+                 struct sc_size new_content_size, bool resize) {
     assert(screen->video);
 
     if (resize) {
         if (is_windowed(screen)) {
-            resize_for_content(screen, screen->content_size, new_content_size);
+            resize_for_content(screen, old_content_size, new_content_size);
         } else if (screen->flex_display) {
             // Force a display resize, the client cannot resize in fullscreen
             struct sc_size size = sc_screen_get_window_size(screen);
@@ -941,7 +941,7 @@ set_content_size(struct sc_screen *screen, struct sc_size new_content_size,
         } else if (!screen->resize_pending) {
             // Store the windowed size to be able to compute the optimal size
             // once fullscreen/maximized/minimized are disabled
-            screen->windowed_content_size = screen->content_size;
+            screen->windowed_content_size = old_content_size;
             screen->resize_pending = true;
         }
     }
@@ -973,9 +973,13 @@ sc_screen_set_orientation(struct sc_screen *screen,
     struct sc_size new_content_size =
         get_oriented_size(screen->frame_size, orientation);
 
-    set_content_size(screen, new_content_size, true);
-
+    // Resizing the window may immediately render and request a display resize,
+    // so the new orientation and content size must be set first
+    struct sc_size old_content_size = screen->content_size;
     screen->orientation = orientation;
+    screen->content_size = new_content_size;
+    set_content_size(screen, old_content_size, new_content_size, true);
+
     LOGI("Display orientation set to %s", sc_orientation_get_name(orientation));
 
     sc_screen_render(screen, true);
@@ -1010,7 +1014,8 @@ sc_screen_apply_frame(struct sc_screen *screen, bool can_resize) {
             sc_screen_track_resize(screen, new_content_size);
         }
 
-        set_content_size(screen, new_content_size, can_resize);
+        set_content_size(screen, screen->content_size, new_content_size,
+                         can_resize);
         sc_screen_update_content_rect(screen);
     }
 
