@@ -273,6 +273,10 @@ sc_control_msg_log(const struct sc_control_msg *msg) {
                      copy_key_labels[msg->get_clipboard.copy_key]);
             break;
         case SC_CONTROL_MSG_TYPE_SET_CLIPBOARD:
+            if (msg->set_clipboard.sequence == UINT64_MAX) {
+                LOG_CMSG("Windows IME commit");
+                break;
+            }
             LOG_CMSG("clipboard %" PRIu64_ " %s \"%s\"",
                      msg->set_clipboard.sequence,
                      msg->set_clipboard.paste ? "paste" : "nopaste",
