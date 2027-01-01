@@ -74,13 +74,20 @@ sc_key_processor_process_key(struct sc_key_processor *kp,
 
     // Not all keys are supported, just ignore unsupported keys
     if (sc_hid_keyboard_generate_input_from_key(&kb->hid, &hid_input, event)) {
+        // Android toggles the lock state when the key is released
+        bool up = event->action == SC_ACTION_UP;
         if (event->scancode == SC_SCANCODE_CAPSLOCK) {
-            kb->device_mod ^= SC_MOD_CAPS;
+            if (up) {
+                kb->device_mod ^= SC_MOD_CAPS;
+            }
         } else if (event->scancode == SC_SCANCODE_NUMLOCK) {
-            kb->device_mod ^= SC_MOD_NUM;
-        } else {
+            if (up) {
+                kb->device_mod ^= SC_MOD_NUM;
+            }
+        } else if (!kb->hid.keys[SC_SCANCODE_CAPSLOCK]
+                && !kb->hid.keys[SC_SCANCODE_NUMLOCK]) {
             // Synchronize modifiers (only if the scancode itself does not
-            // change the modifiers)
+            // change the modifiers, and no lock key is being pressed)
             sc_keyboard_uhid_synchronize_mod(kb);
         }
         sc_keyboard_uhid_send_input(kb, &hid_input);
