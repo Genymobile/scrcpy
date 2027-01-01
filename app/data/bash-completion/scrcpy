@@ -175,7 +175,7 @@ _scrcpy() {
             return
             ;;
         -r|--record)
-            COMPREPLY=($(compgen -f -- "$cur"))
+            _filedir
             return
             ;;
         --record-format)
