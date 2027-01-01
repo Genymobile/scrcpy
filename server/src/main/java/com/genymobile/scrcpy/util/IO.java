@@ -59,6 +59,18 @@ public final class IO {
         writeFully(fd, ByteBuffer.wrap(buffer, offset, len));
     }
 
+    public static int read(FileDescriptor fd, byte[] buffer, int offset, int len) throws IOException {
+        while (true) {
+            try {
+                return Os.read(fd, buffer, offset, len);
+            } catch (ErrnoException e) {
+                if (e.errno != OsConstants.EINTR) {
+                    throw new IOException(e);
+                }
+            }
+        }
+    }
+
     public static String toString(InputStream inputStream) {
         StringBuilder builder = new StringBuilder();
         Scanner scanner = new Scanner(inputStream);

@@ -40,6 +40,7 @@ public class Options {
     private boolean tunnelForward;
     private Rect crop;
     private boolean control = true;
+    private boolean microphone;
     private int displayId;
     private String cameraId;
     private Size cameraSize;
@@ -103,6 +104,10 @@ public class Options {
 
     public boolean getAudio() {
         return audio;
+    }
+
+    public boolean getMicrophone() {
+        return microphone;
     }
 
     public int getMaxSize() {
@@ -367,6 +372,9 @@ public class Options {
                     break;
                 case "audio":
                     options.audio = Boolean.parseBoolean(value);
+                    break;
+                case "microphone":
+                    options.microphone = Boolean.parseBoolean(value);
                     break;
                 case "video_codec":
                     VideoCodec videoCodec = VideoCodec.findByName(value);

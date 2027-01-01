@@ -30,10 +30,14 @@ public final class DesktopConnection implements Closeable {
     private final LocalSocket controlSocket;
     private final ControlChannel controlChannel;
 
-    private DesktopConnection(LocalSocket videoSocket, LocalSocket audioSocket, LocalSocket controlSocket) throws IOException {
+    private final LocalSocket microphoneSocket;
+
+    private DesktopConnection(LocalSocket videoSocket, LocalSocket audioSocket, LocalSocket controlSocket, LocalSocket microphoneSocket)
+            throws IOException {
         this.videoSocket = videoSocket;
         this.audioSocket = audioSocket;
         this.controlSocket = controlSocket;
+        this.microphoneSocket = microphoneSocket;
 
         videoFd = videoSocket != null ? videoSocket.getFileDescriptor() : null;
         audioFd = audioSocket != null ? audioSocket.getFileDescriptor() : null;
@@ -55,13 +59,14 @@ public final class DesktopConnection implements Closeable {
         return SOCKET_NAME_PREFIX + String.format("_%08x", scid);
     }
 
-    public static DesktopConnection open(int scid, boolean tunnelForward, boolean video, boolean audio, boolean control, boolean sendDummyByte)
-            throws IOException {
+    public static DesktopConnection open(int scid, boolean tunnelForward, boolean video, boolean audio, boolean control, boolean microphone,
+            boolean sendDummyByte) throws IOException {
         String socketName = getSocketName(scid);
 
         LocalSocket videoSocket = null;
         LocalSocket audioSocket = null;
         LocalSocket controlSocket = null;
+        LocalSocket microphoneSocket = null;
         try {
             if (tunnelForward) {
                 try (LocalServerSocket localServerSocket = new LocalServerSocket(socketName)) {
@@ -89,6 +94,14 @@ public final class DesktopConnection implements Closeable {
                             sendDummyByte = false;
                         }
                     }
+                    if (microphone) {
+                        microphoneSocket = localServerSocket.accept();
+                        if (sendDummyByte) {
+                            // send one byte so the client may read() to detect a connection error
+                            microphoneSocket.getOutputStream().write(0);
+                            sendDummyByte = false;
+                        }
+                    }
                 }
             } else {
                 if (video) {
@@ -99,6 +112,9 @@ public final class DesktopConnection implements Closeable {
                 }
                 if (control) {
                     controlSocket = connect(socketName);
+                }
+                if (microphone) {
+                    microphoneSocket = connect(socketName);
                 }
             }
 
@@ -119,10 +135,13 @@ public final class DesktopConnection implements Closeable {
             if (controlSocket != null) {
                 controlSocket.close();
             }
+            if (microphoneSocket != null) {
+                microphoneSocket.close();
+            }
             throw e;
         }
 
-        return new DesktopConnection(videoSocket, audioSocket, controlSocket);
+        return new DesktopConnection(videoSocket, audioSocket, controlSocket, microphoneSocket);
     }
 
     private LocalSocket getFirstSocket() {
@@ -132,7 +151,10 @@ public final class DesktopConnection implements Closeable {
         if (audioSocket != null) {
             return audioSocket;
         }
-        return controlSocket;
+        if (controlSocket != null) {
+            return controlSocket;
+        }
+        return microphoneSocket;
     }
 
     public void shutdown() throws IOException {
@@ -148,6 +170,10 @@ public final class DesktopConnection implements Closeable {
             controlSocket.shutdownInput();
             controlSocket.shutdownOutput();
         }
+        if (microphoneSocket != null) {
+            microphoneSocket.shutdownInput();
+            microphoneSocket.shutdownOutput();
+        }
     }
 
     public void close() throws IOException {
@@ -159,6 +185,9 @@ public final class DesktopConnection implements Closeable {
         }
         if (controlSocket != null) {
             controlSocket.close();
+        }
+        if (microphoneSocket != null) {
+            microphoneSocket.close();
         }
     }
 
@@ -184,5 +213,9 @@ public final class DesktopConnection implements Closeable {
 
     public ControlChannel getControlChannel() {
         return controlChannel;
+    }
+
+    public LocalSocket getMicrophoneSocket() {
+        return microphoneSocket;
     }
 }

@@ -31,6 +31,7 @@ _scrcpy() {
         -e --select-tcpip
         -f --fullscreen
         --force-adb-forward
+        --forward-microphone
         -G
         --gamepad=
         -h --help

@@ -217,6 +217,14 @@ Start in fullscreen.
 Do not attempt to use "adb reverse" to connect to the device.
 
 .TP
+.B \-\-forward\-microphone
+Forward the computer microphone to the device: the apps recording the device microphone receive the computer microphone instead.
+
+The default audio input device of the computer is used.
+
+Only available for Android 13 and above.
+
+.TP
 .B \-G
 Same as \fB\-\-gamepad=uhid\fR, or \fB\-\-keyboard=aoa\fR if \fB\-\-otg\fR is set.
 

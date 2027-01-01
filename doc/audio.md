@@ -196,3 +196,42 @@ scrcpy --audio-output-buffer=5
 ```
 
 [#3793]: https://github.com/Genymobile/scrcpy/issues/3793
+
+
+## Microphone forwarding
+
+The computer microphone can be forwarded to the device (for **Android 13 or
+newer**):
+
+```bash
+scrcpy --forward-microphone
+```
+
+While scrcpy is running, the apps recording the device microphone receive the
+computer microphone instead.
+
+The default audio input device of the computer is used.
+
+This feature is independent of the audio forwarded from the device to the
+computer. For example, to forward only the microphone:
+
+```bash
+# interrupt with Ctrl+C
+scrcpy --no-window --no-control --no-audio --forward-microphone
+```
+
+To talk and listen to the other party during a phone call:
+
+```bash
+scrcpy --audio-source=voice-call-downlink --forward-microphone
+```
+
+The default [audio source](#source) does not capture phone calls. Moreover, if
+the microphone is forwarded, it is paused during a phone call.
+
+_Use headphones, otherwise the microphone also captures the device audio played
+by the computer._
+
+On some devices, it does not work for phone calls: the other party still hears
+the device microphone. On some others, the other party hears both microphones: in
+that case, mute the device microphone during the call, from the phone app.
