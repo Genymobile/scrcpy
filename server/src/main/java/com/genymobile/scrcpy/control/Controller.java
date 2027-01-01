@@ -495,7 +495,7 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
                 if (Ln.isEnabled(Ln.Level.VERBOSE)) {
                     Size eventSize = position.getScreenSize();
                     Size currentSize = displayData.positionMapper.getVideoSize();
-                    Ln.v("Ignore positional event generated for size " + eventSize + " (current size is " + currentSize + ")");
+                    Ln.v("Ignore position generated for size " + eventSize + " (current size is " + currentSize + ")");
                 }
                 return null;
             }
@@ -513,20 +513,24 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
         long now = SystemClock.uptimeMillis();
 
         Pair<Point, Integer> pair = getEventPointAndDisplayId(position);
-        if (pair == null) {
+        boolean stale = pair == null;
+        if (stale && action != MotionEvent.ACTION_UP) {
             return false;
         }
 
-        Point point = pair.first;
-        int targetDisplayId = pair.second;
-
-        int pointerIndex = pointersState.getPointerIndex(pointerId);
+        // After a rotation, an UP may still refer to the old size. Only release an existing pointer, at its last known position.
+        int pointerIndex = stale ? pointersState.indexOf(pointerId) : pointersState.getPointerIndex(pointerId);
         if (pointerIndex == -1) {
-            Ln.w("Too many pointers for touch event");
+            if (!stale) {
+                Ln.w("Too many pointers for touch event");
+            }
             return false;
         }
         Pointer pointer = pointersState.get(pointerIndex);
-        pointer.setPoint(point);
+        if (!stale) {
+            pointer.setPoint(pair.first, pair.second);
+        }
+        int targetDisplayId = pointer.getDisplayId();
         pointer.setPressure(pressure);
 
         int source;
@@ -545,15 +549,23 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
             pointer.setUp(action == MotionEvent.ACTION_UP);
         }
 
+        boolean cancel = stale && source == InputDevice.SOURCE_TOUCHSCREEN;
+        int flags = 0;
         int pointerCount = pointersState.update(pointerProperties, pointerCoords);
         if (pointerCount == 1) {
             if (action == MotionEvent.ACTION_DOWN) {
                 lastTouchDown = now;
+            } else if (cancel) {
+                // Do not complete a click after rotation
+                action = MotionEvent.ACTION_CANCEL;
             }
         } else {
             // secondary pointers must use ACTION_POINTER_* ORed with the pointerIndex
             if (action == MotionEvent.ACTION_UP) {
                 action = MotionEvent.ACTION_POINTER_UP | (pointerIndex << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
+                if (cancel && Build.VERSION.SDK_INT >= AndroidVersions.API_33_ANDROID_13) {
+                    flags = MotionEvent.FLAG_CANCELED;
+                }
             } else if (action == MotionEvent.ACTION_DOWN) {
                 action = MotionEvent.ACTION_POINTER_DOWN | (pointerIndex << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
             }
@@ -616,7 +628,7 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
         }
 
         MotionEvent event = MotionEvent.obtain(lastTouchDown, now, action, pointerCount, pointerProperties, pointerCoords, 0, buttons, 1f, 1f,
-                DEFAULT_DEVICE_ID, 0, source, 0);
+                DEFAULT_DEVICE_ID, 0, source, flags);
         return Device.injectEvent(event, targetDisplayId, Device.INJECT_MODE_ASYNC);
     }
 
