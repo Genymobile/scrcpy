@@ -10,7 +10,7 @@ public final class CameraAspectRatio {
     }
 
     public static CameraAspectRatio fromFloat(float ar) {
-        if (ar < 0) {
+        if (ar <= 0 || Float.isNaN(ar) || Float.isInfinite(ar)) {
             throw new IllegalArgumentException("Invalid aspect ratio: " + ar);
         }
         return new CameraAspectRatio(ar);
