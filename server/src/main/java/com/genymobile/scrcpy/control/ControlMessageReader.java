@@ -98,6 +98,10 @@ public class ControlMessageReader {
 
     private byte[] parseByteArray(int sizeBytes) throws IOException {
         int len = parseBufferLength(sizeBytes);
+        if (len < 0 || len > MESSAGE_MAX_SIZE) {
+            // Do not trust the announced length, it could trigger a huge allocation
+            throw new ControlProtocolException("Invalid buffer length: " + len);
+        }
         byte[] data = new byte[len];
         dis.readFully(data);
         return data;

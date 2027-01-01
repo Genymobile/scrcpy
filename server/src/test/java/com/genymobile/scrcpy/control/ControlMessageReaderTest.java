@@ -584,4 +584,29 @@ public class ControlMessageReaderTest {
             // expected
         }
     }
+
+    @Test
+    public void testParseInvalidBufferLength() throws IOException {
+        // A length announced by the peer must never be used to allocate an arbitrary amount of memory
+        int[] invalidLengths = {-1, Integer.MIN_VALUE, (1 << 18) + 1, Integer.MAX_VALUE};
+        for (int length : invalidLengths) {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            DataOutputStream dos = new DataOutputStream(bos);
+            dos.writeByte(ControlMessage.TYPE_SET_CLIPBOARD);
+            dos.writeLong(1); // sequence
+            dos.writeByte(0); // paste
+            dos.writeInt(length);
+            byte[] packet = bos.toByteArray();
+
+            ByteArrayInputStream bis = new ByteArrayInputStream(packet);
+            ControlMessageReader reader = new ControlMessageReader(bis);
+
+            try {
+                reader.read();
+                Assert.fail("Invalid length not rejected: " + length);
+            } catch (ControlProtocolException e) {
+                // expected
+            }
+        }
+    }
 }
