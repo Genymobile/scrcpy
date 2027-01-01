@@ -9,7 +9,7 @@ enum scrcpy_exit_code {
     // Normal program termination
     SCRCPY_EXIT_SUCCESS,
 
-    // No connection could be established
+    // Initialization or runtime failure
     SCRCPY_EXIT_FAILURE,
 
     // Device was disconnected while running
