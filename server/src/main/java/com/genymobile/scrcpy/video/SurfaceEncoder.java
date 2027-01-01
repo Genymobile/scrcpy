@@ -12,6 +12,7 @@ import com.genymobile.scrcpy.util.CodecUtils;
 import com.genymobile.scrcpy.util.IO;
 import com.genymobile.scrcpy.util.Ln;
 import com.genymobile.scrcpy.util.LogUtils;
+import com.genymobile.scrcpy.wrappers.ServiceManager;
 
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
@@ -46,6 +47,7 @@ public class SurfaceEncoder implements AsyncProcessor {
     private final boolean downsizeOnError;
     private final int minSizeAlignment;
     private final boolean ignoreVideoEncoderConstraints;
+    private final boolean autoMaxFps;
 
     private boolean firstFrameSent;
     private int consecutiveErrors;
@@ -69,6 +71,7 @@ public class SurfaceEncoder implements AsyncProcessor {
         this.downsizeOnError = options.getDownsizeOnError();
         this.minSizeAlignment = options.getMinSizeAlignment();
         this.ignoreVideoEncoderConstraints = options.getIgnoreVideoEncoderConstraints();
+        this.autoMaxFps = maxFps == 0 && options.getVideoSource() == VideoSource.DISPLAY;
     }
 
     private void streamCapture() throws IOException, ConfigurationException {
@@ -123,6 +126,14 @@ public class SurfaceEncoder implements AsyncProcessor {
 
                 format.setInteger(MediaFormat.KEY_WIDTH, size.getWidth());
                 format.setInteger(MediaFormat.KEY_HEIGHT, size.getHeight());
+
+                if (autoMaxFps && caps != null) {
+                    int refreshRate = Math.round(ServiceManager.getDisplayManager().getRefreshRate(0));
+                    if (refreshRate > 60 && !caps.areSizeAndRateSupported(size.getWidth(), size.getHeight(), refreshRate)) {
+                        Ln.w("Encoder does not support " + size + " at " + refreshRate + " fps, limiting to 60 fps");
+                        format.setFloat(KEY_MAX_FPS_TO_ENCODER, 60);
+                    }
+                }
 
                 Surface surface = null;
                 boolean mediaCodecStarted = false;
