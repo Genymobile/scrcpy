@@ -785,6 +785,34 @@ sc_input_manager_process_mouse_motion(struct sc_input_manager *im,
 }
 
 static void
+sc_input_manager_update_ime(struct sc_input_manager *im, float x, float y) {
+    struct sc_screen *screen = im->screen;
+    if (!screen->video || !SDL_TextInputActive(screen->window)
+            || !sc_screen_content_contains(screen, x, y)) {
+        return;
+    }
+
+    // Unscaled content may extend beyond the window.
+    struct sc_size size = sc_sdl_get_window_size(screen->window);
+    if (x >= size.width || y >= size.height) {
+        return;
+    }
+
+    // A tap may move focus to another field without changing window focus.
+    SDL_ClearComposition(screen->window);
+
+    // The device does not report the caret position. Use the last tap as
+    // an approximation and leave room for composition text to its right.
+    SDL_Rect area = {
+        .x = x,
+        .y = y,
+        .w = size.width - (int) x,
+        .h = 1,
+    };
+    SDL_SetTextInputArea(screen->window, &area, 0);
+}
+
+static void
 sc_input_manager_process_touch(struct sc_input_manager *im,
                                const SDL_TouchFingerEvent *event) {
     if (im->camera || !im->mp || im->screen->paused || im->disconnected) {
@@ -801,6 +829,10 @@ sc_input_manager_process_touch(struct sc_input_manager *im,
     // SDL touch event coordinates are normalized in the range [0; 1]
     int32_t x = event->x * (int32_t) window_size.width;
     int32_t y = event->y * (int32_t) window_size.height;
+
+    if (event->type == SDL_EVENT_FINGER_DOWN) {
+        sc_input_manager_update_ime(im, x, y);
+    }
 
     struct sc_touch_event evt = {
         .position = {
@@ -939,6 +971,11 @@ sc_input_manager_process_mouse_button(struct sc_input_manager *im,
             ((down && !im->vfinger_down && (ctrl_pressed || shift_pressed)) ||
              (!down && im->vfinger_down));
     bool use_finger = im->vfinger_down || change_vfinger;
+
+    if (down && event->button == SDL_BUTTON_LEFT && !mouse_relative_mode
+            && !use_finger) {
+        sc_input_manager_update_ime(im, event->x, event->y);
+    }
 
     struct sc_mouse_click_event evt = {
         .position = sc_input_manager_get_position(im, event->x, event->y),
