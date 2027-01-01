@@ -19,6 +19,6 @@ rm -rf output
 ./package_client.sh win64 zip
 ./package_client.sh linux-x86_64 tar.gz
 
-./generate_checksums.sh
+./generate_checksums.sh --local
 
 echo "Release generated in $PWD/output"
