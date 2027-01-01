@@ -191,15 +191,17 @@ public final class Streamer {
             throw new IOException("FLAC header not found");
         }
 
-        // The size is in big-endian
-        buffer.order(ByteOrder.BIG_ENDIAN);
-
-        int size = buffer.getInt();
-        if (buffer.remaining() < size) {
-            throw new IOException("Not enough data in FLAC header (invalid size: " + size + ")");
+        // Ignore the last-metadata-block flag. The first block must be STREAMINFO (type 0, length 34).
+        final int streamInfoSize = 34;
+        int header = buffer.order(ByteOrder.BIG_ENDIAN).getInt();
+        if ((header & 0x7FFFFFFF) != streamInfoSize) {
+            throw new IOException("Invalid FLAC STREAMINFO header");
+        }
+        if (buffer.remaining() < streamInfoSize) {
+            throw new IOException("Not enough data in FLAC STREAMINFO block");
         }
 
         // Set the buffer to point to the FLAC header slice
-        buffer.limit(buffer.position() + size);
+        buffer.limit(buffer.position() + streamInfoSize);
     }
 }
