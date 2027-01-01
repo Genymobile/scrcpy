@@ -67,6 +67,7 @@ static void test_options(void) {
         "--window-width", "600",
         "--window-height", "0",
         "--window-borderless",
+        "--no-window-resize",
     };
 
     bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
@@ -94,6 +95,7 @@ static void test_options(void) {
     assert(opts->window_width == 600);
     assert(opts->window_height == 0);
     assert(opts->window_borderless);
+    assert(!opts->window_resizable);
 }
 
 static void test_options2(void) {
@@ -115,10 +117,29 @@ static void test_options2(void) {
 
     const struct scrcpy_options *opts = &args.opts;
     assert(!opts->control);
+    assert(opts->window_resizable);
     assert(!opts->video_playback);
     assert(!opts->audio_playback);
     assert(!strcmp(opts->record_filename, "file.mp4"));
     assert(opts->record_format == SC_RECORD_FORMAT_MP4);
+}
+
+static void test_no_window_resize_flex_display(void) {
+    struct scrcpy_cli_args args = {
+        .opts = scrcpy_options_default,
+        .help = false,
+        .version = false,
+    };
+
+    char *argv[] = {
+        "scrcpy",
+        "--new-display=800x600",
+        "--flex-display",
+        "--no-window-resize",
+    };
+
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(argv), argv);
+    assert(!ok);
 }
 
 static void test_list_options(void) {
@@ -192,6 +213,7 @@ int main(int argc, char *argv[]) {
     test_flag_help();
     test_options();
     test_options2();
+    test_no_window_resize_flex_display();
     test_list_options();
     test_parse_shortcut_mods();
     return 0;

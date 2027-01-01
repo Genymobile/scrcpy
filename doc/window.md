@@ -34,6 +34,15 @@ behavior:
 scrcpy --no-window-aspect-ratio-lock
 ```
 
+To disable manual resizing by dragging the window edges or corners:
+
+```bash
+scrcpy --no-window-resize
+```
+
+The window remains movable. This does not disable automatic resizing when the
+device display changes. It is incompatible with `--flex-display`.
+
 ## Background color
 
 To maintain the device aspect ratio (when using `--no-window-aspect-ratio-lock`
