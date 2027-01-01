@@ -639,7 +639,7 @@ public class Options {
             return CameraAspectRatio.sensorAspectRatio();
         }
 
-        String[] tokens = ar.split(":");
+        String[] tokens = ar.split(":", 2);
         if (tokens.length == 2) {
             int w = Integer.parseInt(tokens[0]);
             int h = Integer.parseInt(tokens[1]);
