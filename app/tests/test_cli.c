@@ -121,6 +121,25 @@ static void test_options2(void) {
     assert(opts->record_format == SC_RECORD_FORMAT_MP4);
 }
 
+static void test_mp4_disabled_streams(void) {
+    char *video_only[] = {
+        "scrcpy", "--record=file.mp4", "--audio-codec=raw", "--no-audio",
+    };
+    char *audio_only[] = {
+        "scrcpy", "--record=file.mp4", "--video-codec=vp8", "--no-video",
+    };
+
+    struct scrcpy_cli_args args = {.opts = scrcpy_options_default};
+    bool ok = scrcpy_init_from_argv(&args, ARRAY_LEN(video_only), video_only);
+    assert(ok);
+    assert(args.opts.video && !args.opts.audio);
+
+    args = (struct scrcpy_cli_args) {.opts = scrcpy_options_default};
+    ok = scrcpy_init_from_argv(&args, ARRAY_LEN(audio_only), audio_only);
+    assert(ok);
+    assert(!args.opts.video && args.opts.audio);
+}
+
 static void test_list_options(void) {
     struct scrcpy_cli_args args = {
         .opts = scrcpy_options_default,
@@ -192,6 +211,7 @@ int main(int argc, char *argv[]) {
     test_flag_help();
     test_options();
     test_options2();
+    test_mp4_disabled_streams();
     test_list_options();
     test_parse_shortcut_mods();
     return 0;
