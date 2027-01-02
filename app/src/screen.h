@@ -57,6 +57,8 @@ struct sc_screen {
     struct sc_frame_buffer fb; // protected by mutex
     // When true, a frame size change must not cause the window to be resized
     bool prevent_auto_resize; // protected by mutex
+    // When true, the session has changed since the last consumed frame
+    bool new_session; // protected by mutex
 
     // The initial requested window properties
     struct {
@@ -95,6 +97,7 @@ struct sc_screen {
 
     // only accessed from the thread calling sc_frame_sink_ops functions
     struct sc_stream_session current_session;
+    bool current_session_changed; // since the last pushed frame
 
     AVFrame *frame;
 
