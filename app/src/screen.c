@@ -499,6 +499,10 @@ sc_screen_frame_sink_push(struct sc_frame_sink *sink, const AVFrame *frame) {
     bool previous_skipped = sc_frame_buffer_has_frame(&screen->fb);
     bool ok = sc_frame_buffer_push(&screen->fb, frame);
     screen->prevent_auto_resize = screen->current_session.video.client_resized;
+    if (screen->current_session_changed) {
+        screen->current_session_changed = false;
+        screen->new_session = true;
+    }
     sc_mutex_unlock(&screen->mutex);
     if (!ok) {
         return SC_SINK_KO;
@@ -524,6 +528,7 @@ sc_screen_frame_sink_push_session(struct sc_frame_sink *sink,
                                   const struct sc_stream_session *session) {
     struct sc_screen *screen = DOWNCAST(sink);
     screen->current_session = *session;
+    screen->current_session_changed = true;
     return SC_SINK_OK;
 }
 
@@ -533,6 +538,7 @@ sc_screen_init(struct sc_screen *screen,
     screen->controller = params->controller;
 
     screen->resize_pending = false;
+    screen->device_rotation_requested = false;
     screen->window_shown = false;
     screen->paused = false;
     screen->resume_frame = NULL;
@@ -558,6 +564,8 @@ sc_screen_init(struct sc_screen *screen,
     screen->req.start_fps_counter = params->start_fps_counter;
 
     screen->prevent_auto_resize = false;
+    screen->new_session = false;
+    screen->current_session_changed = false;
 
     screen->resize_tracker.time = 0;
     screen->resize_tracker.size.width = 0;
@@ -905,6 +913,11 @@ sc_screen_destroy(struct sc_screen *screen) {
     }
 }
 
+static bool
+is_same_orientation(struct sc_size a, struct sc_size b) {
+    return (a.width > a.height) == (b.width > b.height);
+}
+
 static void
 resize_for_content(struct sc_screen *screen, struct sc_size old_content_size,
                    struct sc_size new_content_size) {
@@ -927,21 +940,29 @@ resize_for_content(struct sc_screen *screen, struct sc_size old_content_size,
 }
 
 static void
-set_content_size(struct sc_screen *screen, struct sc_size new_content_size,
-                 bool resize) {
+set_content_size(struct sc_screen *screen, struct sc_size old_content_size,
+                 struct sc_size new_content_size, bool resize,
+                 bool keep_orientation) {
     assert(screen->video);
 
     if (resize) {
         if (is_windowed(screen)) {
-            resize_for_content(screen, screen->content_size, new_content_size);
+            resize_for_content(screen, old_content_size, new_content_size);
         } else if (screen->flex_display) {
             // Force a display resize, the client cannot resize in fullscreen
             struct sc_size size = sc_screen_get_window_size(screen);
+            if (keep_orientation
+                    && !is_same_orientation(size, new_content_size)) {
+                // If an app has locked the orientation, the device would
+                // immediately rotate the display back, and so on indefinitely
+                size = sc_screen_get_optimal_size(screen, size,
+                                                  new_content_size, false);
+            }
             sc_screen_request_resize_display(screen, size.width, size.height);
         } else if (!screen->resize_pending) {
             // Store the windowed size to be able to compute the optimal size
             // once fullscreen/maximized/minimized are disabled
-            screen->windowed_content_size = screen->content_size;
+            screen->windowed_content_size = old_content_size;
             screen->resize_pending = true;
         }
     }
@@ -973,16 +994,21 @@ sc_screen_set_orientation(struct sc_screen *screen,
     struct sc_size new_content_size =
         get_oriented_size(screen->frame_size, orientation);
 
-    set_content_size(screen, new_content_size, true);
-
+    // Resizing the window may immediately render and request a display resize,
+    // so the new orientation and content size must be set first
+    struct sc_size old_content_size = screen->content_size;
     screen->orientation = orientation;
+    screen->content_size = new_content_size;
+    set_content_size(screen, old_content_size, new_content_size, true, false);
+
     LOGI("Display orientation set to %s", sc_orientation_get_name(orientation));
 
     sc_screen_render(screen, true);
 }
 
 static bool
-sc_screen_apply_frame(struct sc_screen *screen, bool can_resize) {
+sc_screen_apply_frame(struct sc_screen *screen, bool can_resize,
+                      bool new_session) {
     assert(screen->video);
     assert(screen->window_shown);
 
@@ -1010,8 +1036,26 @@ sc_screen_apply_frame(struct sc_screen *screen, bool can_resize) {
             sc_screen_track_resize(screen, new_content_size);
         }
 
-        set_content_size(screen, new_content_size, can_resize);
+        // Fill the window if the user requested the rotation, but keep the
+        // orientation if it has been changed by an app
+        bool keep_orientation = !screen->device_rotation_requested;
+        if (can_resize) {
+            screen->device_rotation_requested = false;
+        }
+
+        set_content_size(screen, screen->content_size, new_content_size,
+                         can_resize, keep_orientation);
         sc_screen_update_content_rect(screen);
+    } else if (new_session && can_resize && screen->flex_display
+            && !is_windowed(screen) && !screen->device_rotation_requested) {
+        struct sc_size window_size = sc_screen_get_window_size(screen);
+        if (!is_same_orientation(window_size, screen->content_size)) {
+            // The display may have been rotated back before the client received
+            // any frame with another size. In that case, the device has
+            // canceled the pending resize request, so send it again.
+            set_content_size(screen, screen->content_size, screen->content_size,
+                             true, true);
+        }
     }
 
     bool ok = sc_texture_prepare(&screen->tex, frame);
@@ -1059,8 +1103,10 @@ sc_screen_update_frame(struct sc_screen *screen) {
     sc_frame_buffer_consume(&screen->fb, screen->frame);
     // read with lock held
     bool can_resize = !screen->prevent_auto_resize;
+    bool new_session = screen->new_session;
+    screen->new_session = false;
     sc_mutex_unlock(&screen->mutex);
-    return sc_screen_apply_frame(screen, can_resize);
+    return sc_screen_apply_frame(screen, can_resize, new_session);
 }
 
 void
@@ -1078,7 +1124,7 @@ sc_screen_set_paused(struct sc_screen *screen, bool paused) {
         av_frame_free(&screen->frame);
         screen->frame = screen->resume_frame;
         screen->resume_frame = NULL;
-        bool ok = sc_screen_apply_frame(screen, true);
+        bool ok = sc_screen_apply_frame(screen, true, false);
         if (!ok) {
             LOGE("Resume frame update failed");
         }

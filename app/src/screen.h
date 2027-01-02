@@ -57,6 +57,8 @@ struct sc_screen {
     struct sc_frame_buffer fb; // protected by mutex
     // When true, a frame size change must not cause the window to be resized
     bool prevent_auto_resize; // protected by mutex
+    // When true, the session has changed since the last consumed frame
+    bool new_session; // protected by mutex
 
     // The initial requested window properties
     struct {
@@ -84,6 +86,9 @@ struct sc_screen {
     // fullscreen (meaningful only when resize_pending is true)
     struct sc_size windowed_content_size;
 
+    // The user requested a device rotation, and no rotation has occurred since
+    bool device_rotation_requested;
+
     // client orientation
     enum sc_orientation orientation;
     // rectangle of the content (excluding black borders)
@@ -92,6 +97,7 @@ struct sc_screen {
 
     // only accessed from the thread calling sc_frame_sink_ops functions
     struct sc_stream_session current_session;
+    bool current_session_changed; // since the last pushed frame
 
     AVFrame *frame;
 

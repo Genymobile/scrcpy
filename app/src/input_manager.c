@@ -276,7 +276,10 @@ rotate_device(struct sc_input_manager *im) {
 
     if (!sc_controller_push_msg(im->controller, &msg)) {
         LOGW("Could not request device rotation");
+        return;
     }
+
+    im->screen->device_rotation_requested = true;
 }
 
 static void
